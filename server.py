@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-RAM Cloud & Online Chess Server (servers.ll.app)
+Servers Satranc — Online Chess & RAM Cloud Server
 - Zero external dependencies (Python standard library only)
-- Supports local CMD heartbeat + Desktop config sync + Render.com hosting
+- Full chess rules: check, checkmate, stalemate, castling, en passant, promotion, SAN notation
+- Accounts, ELO (starts at 100), match logs, bot AI (Easy/Medium/Hard), draw/chat/rematch/analysis
+- Boot-aware bidirectional Desktop config sync + silent Windows Startup support
 """
 
 from __future__ import annotations
@@ -13,130 +15,23 @@ import hashlib
 import hmac
 import json
 import os
+import random
 import re
 import secrets
-import shutil
 import signal
 import socket
-import subprocess
 import sys
 import threading
 import time
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 
 
-@dataclass
-class RamItem:
-    data: bytes
-    content_type: str
-    created_at: float
-    updated_at: float
-    expires_at: Optional[float] = None
-
-    @property
-    def size(self) -> int:
-        return len(self.data)
-
-
-class RamStore:
-    def __init__(self, max_bytes: int) -> None:
-        self._lock = threading.RLock()
-        self._items: dict[str, RamItem] = {}
-        self._used_bytes: int = 0
-        self._max_bytes: int = max_bytes
-        self._started_at: float = time.time()
-
-    def _purge_expired_locked(self, now: Optional[float] = None) -> int:
-        now = time.time() if now is None else now
-        expired_keys = [k for k, v in self._items.items() if v.expires_at is not None and v.expires_at <= now]
-        for k in expired_keys:
-            item = self._items.pop(k)
-            self._used_bytes -= item.size
-        return len(expired_keys)
-
-    def purge_expired(self) -> int:
-        with self._lock:
-            return self._purge_expired_locked()
-
-    def put(self, key: str, data: bytes, content_type: str, ttl: Optional[float] = None) -> tuple[bool, str]:
-        now = time.time()
-        expires_at = (now + ttl) if (ttl is not None and ttl > 0) else None
-        with self._lock:
-            self._purge_expired_locked(now)
-            existing = self._items.get(key)
-            old_size = existing.size if existing else 0
-            new_total = self._used_bytes - old_size + len(data)
-            if new_total > self._max_bytes:
-                return False, "RAM limit exceeded"
-            created_at = existing.created_at if existing else now
-            self._items[key] = RamItem(data=data, content_type=content_type, created_at=created_at, updated_at=now, expires_at=expires_at)
-            self._used_bytes = new_total
-            return True, "ok"
-
-    def get(self, key: str) -> Optional[RamItem]:
-        now = time.time()
-        with self._lock:
-            item = self._items.get(key)
-            if item is None:
-                return None
-            if item.expires_at is not None and item.expires_at <= now:
-                self._items.pop(key, None)
-                self._used_bytes -= item.size
-                return None
-            return item
-
-    def delete(self, key: str) -> bool:
-        with self._lock:
-            item = self._items.pop(key, None)
-            if item is None:
-                return False
-            self._used_bytes -= item.size
-            return True
-
-    def clear(self) -> int:
-        with self._lock:
-            count = len(self._items)
-            self._items.clear()
-            self._used_bytes = 0
-            return count
-
-    def list_items(self) -> list[dict]:
-        now = time.time()
-        with self._lock:
-            self._purge_expired_locked(now)
-            return [
-                {
-                    "key": k,
-                    "size_bytes": v.size,
-                    "content_type": v.content_type,
-                    "created_at": round(v.created_at, 3),
-                    "updated_at": round(v.updated_at, 3),
-                    "expires_in": round(v.expires_at - now, 2) if v.expires_at is not None else None,
-                }
-                for k, v in self._items.items()
-            ]
-
-    def stats(self) -> dict:
-        now = time.time()
-        with self._lock:
-            self._purge_expired_locked(now)
-            return {
-                "items": len(self._items),
-                "used_bytes": self._used_bytes,
-                "used_mb": round(self._used_bytes / (1024 * 1024), 4),
-                "max_bytes": self._max_bytes,
-                "max_mb": round(self._max_bytes / (1024 * 1024), 2),
-                "uptime_seconds": round(now - self._started_at, 1),
-            }
-
-
 class AccountStore:
-    """Thread-safe user accounts, ELO ratings, and match history."""
+    """Thread-safe user accounts, ELO ratings (starts at 100), and match history."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -193,6 +88,34 @@ class AccountStore:
             expected = self._hash_pw(password, user["salt"])
             if not hmac.compare_digest(expected, user["pw_hash"]):
                 return False, "Sifre yanlis", None
+            return True, "ok", self._public_user(user)
+
+    def ensure_session(self, username: str, password: str, cached_elo: int = 100, wins: int = 0, losses: int = 0, draws: int = 0) -> tuple[bool, str, Optional[dict]]:
+        """Login if user exists; if server rebooted empty, restore account seamlessly."""
+        uname = username.strip()
+        if not (2 <= len(uname) <= 20) or len(password) < 3:
+            return False, "Gecersiz oturum", None
+        key = uname.lower()
+        with self._lock:
+            user = self.users.get(key)
+            if user:
+                expected = self._hash_pw(password, user["salt"])
+                if not hmac.compare_digest(expected, user["pw_hash"]):
+                    return False, "Sifre yanlis", None
+                return True, "ok", self._public_user(user)
+            salt = secrets.token_hex(8)
+            user = {
+                "username": uname,
+                "salt": salt,
+                "pw_hash": self._hash_pw(password, salt),
+                "elo": max(0, min(3500, int(cached_elo))),
+                "wins": max(0, int(wins)),
+                "losses": max(0, int(losses)),
+                "draws": max(0, int(draws)),
+                "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            self.users[key] = user
+            self.version += 1
             return True, "ok", self._public_user(user)
 
     def get_public(self, username: str) -> Optional[dict]:
@@ -284,9 +207,8 @@ class AccountStore:
                     if k not in self.users:
                         self.users[k] = v
                     else:
-                        # Keep whichever has more total games played
-                        cur_games = self.users[k].get("wins", 0) + self.users[k].get("losses", 0)
-                        new_games = v.get("wins", 0) + v.get("losses", 0)
+                        cur_games = self.users[k].get("wins", 0) + self.users[k].get("losses", 0) + self.users[k].get("draws", 0)
+                        new_games = v.get("wins", 0) + v.get("losses", 0) + v.get("draws", 0)
                         if new_games > cur_games:
                             self.users[k] = v
             logs = data.get("match_logs")
@@ -296,7 +218,7 @@ class AccountStore:
 
 
 class ChessManager:
-    """Thread-safe in-memory multiplayer chess with time controls, clocks & ELO."""
+    """Thread-safe full-rules multiplayer chess engine with bots, clocks, chat, draw, rematch & analysis."""
 
     INITIAL_BOARD = [
         ["r", "n", "b", "q", "k", "b", "n", "r"],
@@ -310,11 +232,19 @@ class ChessManager:
     ]
 
     TIME_CONTROLS = {
-        "1": 60 * 1000,    # Mermi (1 dk)
-        "3": 180 * 1000,   # Yildirim (3 dk)
-        "5": 300 * 1000,   # Yildirim (5 dk)
-        "10": 600 * 1000,  # Hizli (10 dk)
+        "1": 60 * 1000,
+        "3": 180 * 1000,
+        "5": 300 * 1000,
+        "10": 600 * 1000,
     }
+
+    BOT_PROFILES = {
+        "easy": ("Kolay Bot", 250),
+        "medium": ("Orta Bot", 600),
+        "hard": ("Zor Bot", 1200),
+    }
+
+    PIECE_VAL = {"p": 10, "n": 30, "b": 32, "r": 50, "q": 90, "k": 900}
 
     def __init__(self, accounts: AccountStore) -> None:
         self._lock = threading.RLock()
@@ -324,12 +254,174 @@ class ChessManager:
         self._games: dict[str, dict] = {}
 
     @staticmethod
-    def _is_white(piece: str) -> bool:
-        return bool(piece) and piece.isupper()
+    def _is_white(p: str) -> bool:
+        return bool(p) and p.isupper()
 
     @staticmethod
-    def _is_black(piece: str) -> bool:
-        return bool(piece) and piece.islower()
+    def _is_black(p: str) -> bool:
+        return bool(p) and p.islower()
+
+    @staticmethod
+    def _belongs(p: str, color: str) -> bool:
+        return (color == "w" and bool(p) and p.isupper()) or (color == "b" and bool(p) and p.islower())
+
+    @staticmethod
+    def _opp(color: str) -> str:
+        return "b" if color == "w" else "w"
+
+    def _find_king(self, board: list[list[str]], color: str) -> Optional[tuple[int, int]]:
+        k = "K" if color == "w" else "k"
+        for r in range(8):
+            for c in range(8):
+                if board[r][c] == k:
+                    return (r, c)
+        return None
+
+    def _is_attacked(self, board: list[list[str]], tr: int, tc: int, by_color: str) -> bool:
+        # Pawn attacks
+        pawn = "P" if by_color == "w" else "p"
+        p_row = tr + 1 if by_color == "w" else tr - 1
+        if 0 <= p_row < 8:
+            for dc in (-1, 1):
+                if 0 <= tc + dc < 8 and board[p_row][tc + dc] == pawn:
+                    return True
+        # Knight attacks
+        knight = "N" if by_color == "w" else "n"
+        for dr, dc in ((-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)):
+            nr, nc = tr + dr, tc + dc
+            if 0 <= nr < 8 and 0 <= nc < 8 and board[nr][nc] == knight:
+                return True
+        # King attacks
+        king = "K" if by_color == "w" else "k"
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if (dr or dc) and 0 <= tr + dr < 8 and 0 <= tc + dc < 8 and board[tr + dr][tc + dc] == king:
+                    return True
+        # Straight sliders (Rook / Queen)
+        rq = ("R", "Q") if by_color == "w" else ("r", "q")
+        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            nr, nc = tr + dr, tc + dc
+            while 0 <= nr < 8 and 0 <= nc < 8:
+                p = board[nr][nc]
+                if p:
+                    if p in rq:
+                        return True
+                    break
+                nr += dr
+                nc += dc
+        # Diagonal sliders (Bishop / Queen)
+        bq = ("B", "Q") if by_color == "w" else ("b", "q")
+        for dr, dc in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+            nr, nc = tr + dr, tc + dc
+            while 0 <= nr < 8 and 0 <= nc < 8:
+                p = board[nr][nc]
+                if p:
+                    if p in bq:
+                        return True
+                    break
+                nr += dr
+                nc += dc
+        return False
+
+    def _in_check(self, board: list[list[str]], color: str) -> bool:
+        kp = self._find_king(board, color)
+        return bool(kp) and self._is_attacked(board, kp[0], kp[1], self._opp(color))
+
+    def _pseudo_moves(self, board: list[list[str]], color: str, castling: dict, ep: Optional[list[int]]) -> list[tuple[int, int, int, int]]:
+        moves = []
+        is_w = (color == "w")
+        opp = self._opp(color)
+        for r in range(8):
+            for c in range(8):
+                p = board[r][c]
+                if not self._belongs(p, color):
+                    continue
+                t = p.lower()
+                if t == "p":
+                    d = -1 if is_w else 1
+                    sr = 6 if is_w else 1
+                    if 0 <= r + d < 8 and not board[r + d][c]:
+                        moves.append((r, c, r + d, c))
+                        if r == sr and not board[r + 2 * d][c]:
+                            moves.append((r, c, r + 2 * d, c))
+                    for dc in (-1, 1):
+                        nr, nc = r + d, c + dc
+                        if 0 <= nr < 8 and 0 <= nc < 8:
+                            if self._belongs(board[nr][nc], opp):
+                                moves.append((r, c, nr, nc))
+                            elif ep and ep[0] == nr and ep[1] == nc:
+                                moves.append((r, c, nr, nc))
+                elif t == "n":
+                    for dr, dc in ((-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)):
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < 8 and 0 <= nc < 8 and not self._belongs(board[nr][nc], color):
+                            moves.append((r, c, nr, nc))
+                elif t == "k":
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            if (dr or dc) and 0 <= r + dr < 8 and 0 <= c + dc < 8 and not self._belongs(board[r + dr][c + dc], color):
+                                moves.append((r, c, r + dr, c + dc))
+                    # Castling
+                    home_r = 7 if is_w else 0
+                    if r == home_r and c == 4 and not self._is_attacked(board, home_r, 4, opp):
+                        ks_key = "wK" if is_w else "bK"
+                        qs_key = "wQ" if is_w else "bQ"
+                        rook = "R" if is_w else "r"
+                        if castling.get(ks_key) and board[home_r][7] == rook and not board[home_r][5] and not board[home_r][6]:
+                            if not self._is_attacked(board, home_r, 5, opp) and not self._is_attacked(board, home_r, 6, opp):
+                                moves.append((home_r, 4, home_r, 6))
+                        if castling.get(qs_key) and board[home_r][0] == rook and not board[home_r][1] and not board[home_r][2] and not board[home_r][3]:
+                            if not self._is_attacked(board, home_r, 3, opp) and not self._is_attacked(board, home_r, 2, opp):
+                                moves.append((home_r, 4, home_r, 2))
+                else:
+                    dirs = []
+                    if t in ("r", "q"):
+                        dirs.extend([(-1, 0), (1, 0), (0, -1), (0, 1)])
+                    if t in ("b", "q"):
+                        dirs.extend([(-1, -1), (-1, 1), (1, -1), (1, 1)])
+                    for dr, dc in dirs:
+                        nr, nc = r + dr, c + dc
+                        while 0 <= nr < 8 and 0 <= nc < 8:
+                            tgt = board[nr][nc]
+                            if not tgt:
+                                moves.append((r, c, nr, nc))
+                            else:
+                                if self._belongs(tgt, opp):
+                                    moves.append((r, c, nr, nc))
+                                break
+                            nr += dr
+                            nc += dc
+        return moves
+
+    def _apply_board_move(self, board: list[list[str]], fr: int, fc: int, tr: int, tc: int, ep: Optional[list[int]]) -> list[list[str]]:
+        nb = [row[:] for row in board]
+        piece = nb[fr][fc]
+        # En passant capture
+        if piece.lower() == "p" and ep and tr == ep[0] and tc == ep[1] and not nb[tr][tc]:
+            nb[fr][tc] = ""
+        # Castling rook jump
+        if piece.lower() == "k" and abs(tc - fc) == 2:
+            if tc == 6:
+                nb[tr][5] = nb[tr][7]
+                nb[tr][7] = ""
+            elif tc == 2:
+                nb[tr][3] = nb[tr][0]
+                nb[tr][0] = ""
+        nb[tr][tc] = piece
+        nb[fr][fc] = ""
+        if piece == "P" and tr == 0:
+            nb[tr][tc] = "Q"
+        elif piece == "p" and tr == 7:
+            nb[tr][tc] = "q"
+        return nb
+
+    def _legal_moves(self, board: list[list[str]], color: str, castling: dict, ep: Optional[list[int]]) -> list[tuple[int, int, int, int]]:
+        valid = []
+        for fr, fc, tr, tc in self._pseudo_moves(board, color, castling, ep):
+            nb = self._apply_board_move(board, fr, fc, tr, tc, ep)
+            if not self._in_check(nb, color):
+                valid.append((fr, fc, tr, tc))
+        return valid
 
     def _tick_clock_locked(self, g: dict) -> None:
         if g["status"] != "active":
@@ -382,10 +474,13 @@ class ChessManager:
             "last_tick": now,
             "turn": "w",
             "board": [row[:] for row in self.INITIAL_BOARD],
+            "castling": {"wK": True, "wQ": True, "bK": True, "bQ": True},
+            "en_passant": None,
+            "in_check": None,
             "moves": [],
             "chat": [],
-            "draw_offer": None,       # 'w' or 'b'
-            "rematch_offer": None,    # 'w' or 'b'
+            "draw_offer": None,
+            "rematch_offer": None,
             "rematch_game_id": None,
             "last_move": None,
             "status": "active",
@@ -470,75 +565,10 @@ class ChessManager:
                 })
             return out[-20:]
 
-    BOT_PROFILES = {
-        "easy": ("Kolay Bot", 250),
-        "medium": ("Orta Bot", 600),
-        "hard": ("Zor Bot", 1200),
-    }
-
-    PIECE_VAL = {"p": 10, "n": 30, "b": 32, "r": 50, "q": 90, "k": 900}
-
-    def _legal_moves_for(self, board: list[list[str]], color: str) -> list[tuple[int, int, int, int]]:
-        moves = []
-        is_w = (color == "w")
-        for r in range(8):
-            for c in range(8):
-                p = board[r][c]
-                if not p or (is_w and not self._is_white(p)) or (not is_w and not self._is_black(p)):
-                    continue
-                t = p.lower()
-                if t == "p":
-                    d = -1 if is_w else 1
-                    sr = 6 if is_w else 1
-                    if 0 <= r + d < 8 and not board[r + d][c]:
-                        moves.append((r, c, r + d, c))
-                        if r == sr and not board[r + 2 * d][c]:
-                            moves.append((r, c, r + 2 * d, c))
-                    for dc in (-1, 1):
-                        nr, nc = r + d, c + dc
-                        if 0 <= nr < 8 and 0 <= nc < 8 and board[nr][nc]:
-                            if (is_w and self._is_black(board[nr][nc])) or (not is_w and self._is_white(board[nr][nc])):
-                                moves.append((r, c, nr, nc))
-                elif t == "n":
-                    for dr, dc in ((-2,-1),(-2,1),(-1,-2),(-1,2),(1,-2),(1,2),(2,-1),(2,1)):
-                        nr, nc = r + dr, c + dc
-                        if 0 <= nr < 8 and 0 <= nc < 8:
-                            tgt = board[nr][nc]
-                            if not tgt or (is_w and self._is_black(tgt)) or (not is_w and self._is_white(tgt)):
-                                moves.append((r, c, nr, nc))
-                elif t == "k":
-                    for dr in (-1, 0, 1):
-                        for dc in (-1, 0, 1):
-                            if dr == 0 and dc == 0:
-                                continue
-                            nr, nc = r + dr, c + dc
-                            if 0 <= nr < 8 and 0 <= nc < 8:
-                                tgt = board[nr][nc]
-                                if not tgt or (is_w and self._is_black(tgt)) or (not is_w and self._is_white(tgt)):
-                                    moves.append((r, c, nr, nc))
-                else:
-                    dirs = []
-                    if t in ("r", "q"):
-                        dirs.extend([(-1,0),(1,0),(0,-1),(0,1)])
-                    if t in ("b", "q"):
-                        dirs.extend([(-1,-1),(-1,1),(1,-1),(1,1)])
-                    for dr, dc in dirs:
-                        nr, nc = r + dr, c + dc
-                        while 0 <= nr < 8 and 0 <= nc < 8:
-                            tgt = board[nr][nc]
-                            if not tgt:
-                                moves.append((r, c, nr, nc))
-                            else:
-                                if (is_w and self._is_black(tgt)) or (not is_w and self._is_white(tgt)):
-                                    moves.append((r, c, nr, nc))
-                                break
-                            nr += dr
-                            nc += dc
-        return moves
-
-    def _pick_bot_move(self, board: list[list[str]], level: str) -> Optional[tuple[int, int, int, int]]:
-        import random
-        moves = self._legal_moves_for(board, "b")
+    def _pick_bot_move(self, g: dict) -> Optional[tuple[int, int, int, int]]:
+        board = g["board"]
+        level = g.get("bot_level", "medium")
+        moves = self._legal_moves(board, "b", g["castling"], g["en_passant"])
         if not moves:
             return None
         if level == "easy":
@@ -551,22 +581,22 @@ class ChessManager:
             fr, fc, tr, tc = m
             tgt = board[tr][tc]
             s = self.PIECE_VAL.get(tgt.lower(), 0) * 10 if tgt else 0
-            # Center control bonus
             if 2 <= tr <= 5 and 2 <= tc <= 5:
                 s += 3
+            nb = self._apply_board_move(board, fr, fc, tr, tc, g["en_passant"])
+            if self._in_check(nb, "w"):
+                s += 12
             if level == "hard":
-                # 1-ply opponent reply check (avoid hanging piece)
-                saved_from, saved_to = board[fr][fc], board[tr][tc]
-                board[tr][tc], board[fr][fc] = saved_from, ""
-                opp_moves = self._legal_moves_for(board, "w")
+                opp_moves = self._legal_moves(nb, "w", g["castling"], None)
+                if not opp_moves:
+                    return 99999 if self._in_check(nb, "w") else 0
                 max_loss = 0
                 for _, _, otr, otc in opp_moves:
-                    otgt = board[otr][otc]
+                    otgt = nb[otr][otc]
                     if otgt:
                         v = self.PIECE_VAL.get(otgt.lower(), 0) * 9
                         if v > max_loss:
                             max_loss = v
-                board[fr][fc], board[tr][tc] = saved_from, saved_to
                 s -= max_loss
             return s + random.random() * 1.5
 
@@ -585,14 +615,13 @@ class ChessManager:
 
     def _schedule_bot_reply(self, gid: str) -> None:
         def _run() -> None:
-            time.sleep(0.45)
+            time.sleep(0.22)
             with self._lock:
                 g = self._games.get(gid)
                 if not g or g["status"] != "active" or g["turn"] != "b" or not g.get("bot_level"):
                     return
-                m = self._pick_bot_move(g["board"], g["bot_level"])
+                m = self._pick_bot_move(g)
                 if not m:
-                    self._finish_game_locked(g, g["white"], "mat")
                     return
                 fr, fc, tr, tc = m
             self.make_move(gid, "b", fr, fc, tr, tc)
@@ -608,47 +637,82 @@ class ChessManager:
             if g["status"] != "active":
                 return False, "Oyun bitti", dict(g)
             if g["turn"] != color:
-                return False, "Sira sende degil", None
-            if not (0 <= fr < 8 and 0 <= fc < 8 and 0 <= tr < 8 and 0 <= tc < 8) or (fr == tr and fc == tc):
-                return False, "Gecersiz hamle", None
+                return False, "Sira sende degil", dict(g)
+
+            legal = self._legal_moves(g["board"], color, g["castling"], g["en_passant"])
+            if (fr, fc, tr, tc) not in legal:
+                return False, "Yasal olmayan hamle", dict(g)
 
             board = g["board"]
             piece = board[fr][fc]
             target = board[tr][tc]
-            if not piece:
-                return False, "Secilen karede tas yok", None
-            if color == "w" and (not self._is_white(piece) or self._is_white(target)):
-                return False, "Gecersiz beyaz hamlesi", None
-            if color == "b" and (not self._is_black(piece) or self._is_black(target)):
-                return False, "Gecersiz siyah hamlesi", None
+            is_ep = piece.lower() == "p" and g["en_passant"] and tr == g["en_passant"][0] and tc == g["en_passant"][1] and not target
+            is_castle = piece.lower() == "k" and abs(tc - fc) == 2
 
-            board[tr][tc] = piece
-            board[fr][fc] = ""
-            if piece == "P" and tr == 0:
-                board[tr][tc] = "Q"
-            elif piece == "p" and tr == 7:
-                board[tr][tc] = "q"
+            g["board"] = self._apply_board_move(board, fr, fc, tr, tc, g["en_passant"])
 
+            # Update castling rights
+            if piece == "K":
+                g["castling"]["wK"] = g["castling"]["wQ"] = False
+            elif piece == "k":
+                g["castling"]["bK"] = g["castling"]["bQ"] = False
+            if (fr, fc) == (7, 0) or (tr, tc) == (7, 0):
+                g["castling"]["wQ"] = False
+            if (fr, fc) == (7, 7) or (tr, tc) == (7, 7):
+                g["castling"]["wK"] = False
+            if (fr, fc) == (0, 0) or (tr, tc) == (0, 0):
+                g["castling"]["bQ"] = False
+            if (fr, fc) == (0, 7) or (tr, tc) == (0, 7):
+                g["castling"]["bK"] = False
+
+            # Update en passant square
+            if piece.lower() == "p" and abs(tr - fr) == 2:
+                g["en_passant"] = [(fr + tr) // 2, fc]
+            else:
+                g["en_passant"] = None
+
+            opp = self._opp(color)
+            opp_in_check = self._in_check(g["board"], opp)
+            opp_legal = self._legal_moves(g["board"], opp, g["castling"], g["en_passant"])
+            g["in_check"] = opp if opp_in_check else None
+
+            # Standard Chess.com algebraic notation
             cols = "abcdefgh"
-            notation = f"{cols[fc]}{8-fr}->{cols[tc]}{8-tr}"
-            cap_val = self.PIECE_VAL.get(target.lower(), 0) if target else 0
+            if is_castle:
+                san = "O-O" if tc == 6 else "O-O-O"
+            else:
+                p_letter = "" if piece.lower() == "p" else piece.upper()
+                cap_mark = "x" if (target or is_ep) else ""
+                from_file = cols[fc] if (piece.lower() == "p" and (target or is_ep)) else ""
+                promo = "=Q" if (piece == "P" and tr == 0) or (piece == "p" and tr == 7) else ""
+                san = f"{p_letter}{from_file}{cap_mark}{cols[tc]}{8 - tr}{promo}"
+
+            if not opp_legal and opp_in_check:
+                san += "#"
+            elif opp_in_check:
+                san += "+"
+
+            cap_val = self.PIECE_VAL.get(target.lower(), 0) if target else (10 if is_ep else 0)
             center_bonus = 2 if (2 <= tr <= 5 and 2 <= tc <= 5) else 0
             g["moves"].append({
                 "color": color,
-                "move": notation,
+                "move": san,
                 "piece": piece,
-                "captured": target,
-                "score": cap_val + center_bonus,
+                "captured": target or ("p" if is_ep else ""),
+                "score": cap_val + center_bonus + (8 if opp_in_check else 0),
             })
             g["last_move"] = {"fr": fr, "fc": fc, "tr": tr, "tc": tc}
             g["draw_offer"] = None
             g["updated_at"] = time.time()
 
-            if target.lower() == "k":
-                winner = g["white"] if color == "w" else g["black"]
-                self._finish_game_locked(g, winner, "sah_alindi")
+            if not opp_legal:
+                if opp_in_check:
+                    winner = g["white"] if color == "w" else g["black"]
+                    self._finish_game_locked(g, winner, "sah_mat")
+                else:
+                    self._finish_game_locked(g, "Berabere", "pat")
             else:
-                g["turn"] = "b" if color == "w" else "w"
+                g["turn"] = opp
                 g["last_tick"] = time.time()
                 if g.get("bot_level") and g["turn"] == "b":
                     self._schedule_bot_reply(gid)
@@ -713,7 +777,6 @@ class ChessManager:
                 return False, None
             g["rematch_offer"] = None
             if accept:
-                # Swap colors for rematch
                 new_g = self._new_game(g["black"], g["white"], g["time_control"])
                 g["rematch_game_id"] = new_g["game_id"]
             g["updated_at"] = time.time()
@@ -765,11 +828,10 @@ class RamCloudServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
 
-    def __init__(self, server_address, handler_cls, store: RamStore, api_key: str, max_item_bytes: int):
+    def __init__(self, server_address, handler_cls, api_key: str):
         super().__init__(server_address, handler_cls)
-        self.store = store
         self.api_key = api_key
-        self.max_item_bytes = max_item_bytes
+        self.boot_id = secrets.token_hex(6)
         self.accounts = AccountStore()
         self.chess = ChessManager(self.accounts)
         self.require_heartbeat = bool(os.environ.get("RENDER"))
@@ -838,7 +900,8 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {
                 "status": "online" if self.server.is_cmd_online() else "offline",
                 "cmd_online": self.server.is_cmd_online(),
-                "service": "ram-cloud-api",
+                "boot_id": self.server.boot_id,
+                "service": "servers-satranc",
             })
             return
 
@@ -919,7 +982,11 @@ class RamCloudHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid API key"})
                 return
             self.server.last_heartbeat = time.time()
-            self._send_json(HTTPStatus.OK, {"online": True, "version": self.server.accounts.version})
+            self._send_json(HTTPStatus.OK, {
+                "online": True,
+                "boot_id": self.server.boot_id,
+                "version": self.server.accounts.version,
+            })
             return
 
         if path == "/heartbeat/stop":
@@ -971,6 +1038,21 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"user": user})
             return
 
+        if path == "/auth/session":
+            ok, msg, user = self.server.accounts.ensure_session(
+                str(body.get("username", "")),
+                str(body.get("password", "")),
+                int(body.get("elo", 100)),
+                int(body.get("wins", 0)),
+                int(body.get("losses", 0)),
+                int(body.get("draws", 0)),
+            )
+            if not ok:
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": msg})
+                return
+            self._send_json(HTTPStatus.OK, {"user": user})
+            return
+
         if path == "/chess/matchmake":
             res = self.server.chess.matchmake(str(body.get("nick", "Oyuncu")), str(body.get("time_control", "5")))
             self._send_json(HTTPStatus.OK, res)
@@ -1000,7 +1082,7 @@ class RamCloudHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Eksik hamle verisi"})
                 return
             if not ok:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": msg})
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": msg, "game": game})
                 return
             self._send_json(HTTPStatus.OK, game)
             return
@@ -1087,30 +1169,43 @@ def run_heartbeat_client(remote_url: str, api_key: str, config_dir: str) -> int:
 
     def _save_local(data: dict) -> None:
         try:
+            existing = _load_local()
+            merged_users = dict(existing["users"])
+            if isinstance(data.get("users"), dict):
+                for k, v in data["users"].items():
+                    if k not in merged_users:
+                        merged_users[k] = v
+                    else:
+                        cur_g = merged_users[k].get("wins", 0) + merged_users[k].get("losses", 0) + merged_users[k].get("draws", 0)
+                        new_g = v.get("wins", 0) + v.get("losses", 0) + v.get("draws", 0)
+                        if new_g >= cur_g:
+                            merged_users[k] = v
+            merged_logs = existing["match_logs"]
+            if isinstance(data.get("match_logs"), list) and len(data["match_logs"]) >= len(merged_logs):
+                merged_logs = data["match_logs"]
+
             users_txt = os.path.join(config_dir, "users.txt")
             logs_txt = os.path.join(config_dir, "match_logs.txt")
-            if isinstance(data.get("users"), dict):
-                with open(users_file, "w", encoding="utf-8") as f:
-                    json.dump(data["users"], f, ensure_ascii=False, indent=2)
-                with open(users_txt, "w", encoding="utf-8") as f:
-                    f.write("KULLANICI | ELO | GALIBIYET | MAGLUBIYET | KAYIT\n")
-                    f.write("-" * 64 + "\n")
-                    for u in sorted(data["users"].values(), key=lambda x: -x.get("elo", 100)):
-                        f.write(
-                            f"{u.get('username','?')} | ELO: {u.get('elo',100)} | "
-                            f"{u.get('wins',0)}G / {u.get('losses',0)}M | {u.get('created_at','')}\n"
-                        )
-            if isinstance(data.get("match_logs"), list):
-                with open(logs_file, "w", encoding="utf-8") as f:
-                    json.dump(data["match_logs"], f, ensure_ascii=False, indent=2)
-                with open(logs_txt, "w", encoding="utf-8") as f:
-                    for m in data["match_logs"]:
-                        f.write(
-                            f"[{m.get('time','')}] {m.get('white','?')} vs {m.get('black','?')} | "
-                            f"{m.get('time_control','?')} dk | Kazanan: {m.get('winner','?')} "
-                            f"(+{m.get('elo_delta',0)} ELO) | Sebep: {m.get('reason','')} | "
-                            f"{m.get('moves',0)} hamle\n"
-                        )
+            with open(users_file, "w", encoding="utf-8") as f:
+                json.dump(merged_users, f, ensure_ascii=False, indent=2)
+            with open(users_txt, "w", encoding="utf-8") as f:
+                f.write("KULLANICI | ELO | GALIBIYET | MAGLUBIYET | KAYIT\n")
+                f.write("-" * 64 + "\n")
+                for u in sorted(merged_users.values(), key=lambda x: -x.get("elo", 100)):
+                    f.write(
+                        f"{u.get('username','?')} | ELO: {u.get('elo',100)} | "
+                        f"{u.get('wins',0)}G / {u.get('losses',0)}M | {u.get('created_at','')}\n"
+                    )
+            with open(logs_file, "w", encoding="utf-8") as f:
+                json.dump(merged_logs, f, ensure_ascii=False, indent=2)
+            with open(logs_txt, "w", encoding="utf-8") as f:
+                for m in merged_logs:
+                    f.write(
+                        f"[{m.get('time','')}] {m.get('white','?')} vs {m.get('black','?')} | "
+                        f"{m.get('time_control','?')} dk | Kazanan: {m.get('winner','?')} "
+                        f"(+{m.get('elo_delta',0)} ELO) | Sebep: {m.get('reason','')} | "
+                        f"{m.get('moves',0)} hamle\n"
+                    )
         except Exception:
             pass
 
@@ -1136,11 +1231,11 @@ def run_heartbeat_client(remote_url: str, api_key: str, config_dir: str) -> int:
     print(f"  PUBLIC API KEY : {api_key}")
     print(f"  CONFIG KLASORU : {config_dir}")
     print(line)
-    print("  Bu CMD acik oldugu surece site ACIK, kapattiginda KAPALI olur.\n", flush=True)
+    print("  Bu CMD acik oldugu surece eslesme ACIK, kapattiginda KAPALI olur.\n", flush=True)
 
     stop_flag = threading.Event()
     is_online = False
-    pushed_initial = False
+    last_boot_id = ""
     last_version = -1
 
     def _on_exit(*_a) -> None:
@@ -1160,11 +1255,15 @@ def run_heartbeat_client(remote_url: str, api_key: str, config_dir: str) -> int:
             if not is_online:
                 is_online = True
                 print("  [ONLINE] Site aktif! Oyuncular giris yapip satranc oynayabilir.", flush=True)
-            if not pushed_initial:
+            boot_id = str(res.get("boot_id", ""))
+            # Whenever Render starts/restarts, ALWAYS push local config UP first before pulling!
+            if boot_id != last_boot_id:
                 local_data = _load_local()
                 if local_data["users"] or local_data["match_logs"]:
-                    _req("POST", "/sync/push", local_data)
-                pushed_initial = True
+                    pushed = _req("POST", "/sync/push", local_data)
+                    if pushed:
+                        last_version = pushed.get("version", -1)
+                last_boot_id = boot_id
             ver = res.get("version", 0)
             if ver != last_version:
                 pulled = _req("GET", "/sync/pull")
@@ -1193,11 +1292,9 @@ def main() -> int:
     env_key = os.environ.get("RAMCLOUD_API_KEY", "")
     is_render = bool(os.environ.get("RENDER"))
 
-    parser = argparse.ArgumentParser(description="servers.ll.app Chess & RAM Cloud")
+    parser = argparse.ArgumentParser(description="Servers Satranc Server")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=env_port)
-    parser.add_argument("--max-mb", type=int, default=512)
-    parser.add_argument("--max-item-mb", type=int, default=64)
     parser.add_argument("--direct", action="store_true")
     parser.add_argument("--api-key", default=env_key)
     parser.add_argument("--heartbeat-url", default="")
@@ -1213,10 +1310,9 @@ def main() -> int:
     bind_host = "0.0.0.0" if direct_mode else args.host
     port = args.port if is_render else find_available_port(args.port)
     api_key = args.api_key.strip() if args.api_key.strip() else f"ramcloud_{secrets.token_urlsafe(24)}"
-    store = RamStore(max_bytes=args.max_mb * 1024 * 1024)
-    server = RamCloudServer((bind_host, port), RamCloudHandler, store=store, api_key=api_key, max_item_bytes=args.max_item_mb * 1024 * 1024)
+    server = RamCloudServer((bind_host, port), RamCloudHandler, api_key=api_key)
 
-    print(f"servers.ll.app listening on http://{bind_host}:{port}", flush=True)
+    print(f"Servers Satranc listening on http://{bind_host}:{port}", flush=True)
     try:
         server.serve_forever()
     finally:

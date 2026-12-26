@@ -30,7 +30,6 @@
       overflow-x: hidden;
     }
 
-    /* AUTH OVERLAY */
     #authOverlay {
       position: fixed; inset: 0;
       background: rgba(18, 17, 15, 0.92);
@@ -40,11 +39,8 @@
     }
     .auth-card {
       width: min(92vw, 390px);
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 26px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
     }
     .auth-title { font-size: 1.45rem; font-weight: 800; text-align: center; margin-bottom: 6px; }
     .auth-sub { text-align: center; color: var(--muted); font-size: 0.88rem; margin-bottom: 18px; }
@@ -57,18 +53,11 @@
     .auth-err { color: #ff6b6b; font-size: 0.84rem; margin-bottom: 10px; min-height: 18px; text-align: center; }
 
     .app {
-      display: grid;
-      grid-template-columns: minmax(320px, 1fr) 370px;
-      gap: 20px;
-      max-width: 1200px;
-      min-height: 100vh;
-      margin: 0 auto;
-      padding: 18px 20px;
-      align-items: center;
+      display: grid; grid-template-columns: minmax(320px, 1fr) 370px;
+      gap: 20px; max-width: 1200px; min-height: 100vh;
+      margin: 0 auto; padding: 18px 20px; align-items: center;
     }
-    @media (max-width: 920px) {
-      .app { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
-    }
+    @media (max-width: 920px) { .app { grid-template-columns: 1fr; padding: 12px; gap: 14px; } }
 
     .board-col { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
     .player-bar {
@@ -80,8 +69,8 @@
     .player-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .avatar {
       width: 34px; height: 34px; border-radius: 6px;
-      background: #464440; display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 0.95rem; color: #fff; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.95rem; flex-shrink: 0;
     }
     .avatar.white { background: #e5e5e5; color: #1a1a1a; }
     .avatar.black { background: #141414; color: #fff; border: 1px solid #444; }
@@ -89,8 +78,7 @@
     .pelo { color: var(--muted); font-weight: 600; font-size: 0.84rem; margin-left: 4px; }
     .clock {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 1.15rem; font-weight: 800;
-      padding: 5px 12px; border-radius: 6px;
+      font-size: 1.15rem; font-weight: 800; padding: 5px 12px; border-radius: 6px;
       background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
       min-width: 78px; text-align: center;
     }
@@ -99,8 +87,7 @@
 
     .board-shell {
       position: relative;
-      width: min(80vh, 92vw, 640px);
-      height: min(80vh, 92vw, 640px);
+      width: min(80vh, 92vw, 640px); height: min(80vh, 92vw, 640px);
       border-radius: 6px; overflow: hidden;
       box-shadow: 0 14px 40px rgba(0,0,0,0.55);
       user-select: none; touch-action: none;
@@ -115,40 +102,42 @@
     .sq.last.light { background: var(--sq-last-light); }
     .sq.last.dark { background: var(--sq-last-dark); }
     .sq.sel { background: var(--sq-sel) !important; }
+    .sq.in-check { background: radial-gradient(circle, #ff4b4b 0%, #c81e1e 68%, #7a0c0c 100%) !important; }
     .coord-rank { position: absolute; top: 3px; left: 4px; font-size: 11px; font-weight: 700; pointer-events: none; }
     .coord-file { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: 700; pointer-events: none; }
     .sq.light .coord-rank, .sq.light .coord-file { color: var(--sq-dark); }
     .sq.dark .coord-rank, .sq.dark .coord-file { color: var(--sq-light); }
     .hint-dot { width: 28%; height: 28%; border-radius: 50%; background: rgba(0,0,0,0.22); pointer-events: none; z-index: 2; }
     .hint-ring { position: absolute; inset: 4px; border-radius: 50%; border: 6px solid rgba(0,0,0,0.22); pointer-events: none; z-index: 2; }
-    .piece { width: 90%; height: 90%; cursor: grab; z-index: 3; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.28)); }
+    .piece { width: 92%; height: 92%; cursor: grab; z-index: 3; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.24)); }
     .piece:active { cursor: grabbing; }
-    .piece.dragging-hidden { opacity: 0.2; }
+    .piece.dragging-hidden { opacity: 0; }
     #dragGhost {
       position: fixed; top: 0; left: 0; width: 84px; height: 84px;
       pointer-events: none; z-index: 9999; display: none; will-change: transform;
-      filter: drop-shadow(0 12px 18px rgba(0,0,0,0.45));
+      filter: drop-shadow(0 10px 16px rgba(0,0,0,0.45));
     }
 
     .sidebar {
       background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      padding: 16px; display: flex; flex-direction: column; gap: 11px;
+      padding: 16px; display: flex; flex-direction: column; gap: 10px;
       height: min(80vh + 116px, 760px);
     }
     @media (max-width: 920px) { .sidebar { height: auto; } }
     .brand { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-    .brand-title { font-size: 1.15rem; font-weight: 800; }
+    .brand-title { font-size: 1.12rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
     .profile-box {
       display: flex; align-items: center; justify-content: space-between;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
-      font-size: 0.86rem;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 0.86rem;
     }
     .tc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .tc-btn {
       background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 7px; padding: 8px 4px; font-size: 0.78rem; font-weight: 700; cursor: pointer; text-align: center;
+      border-radius: 7px; padding: 7px 4px; font-size: 0.78rem; font-weight: 700; cursor: pointer; text-align: center;
+      transition: background 0.1s, border-color 0.1s;
     }
-    .tc-btn.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.2); }
+    .tc-btn:hover { color: #fff; border-color: #555; }
+    .tc-btn.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.22); }
     input {
       width: 100%; background: var(--panel-2); border: 1px solid var(--border);
       color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 0.94rem; outline: none; margin-bottom: 10px;
@@ -156,46 +145,42 @@
     input:focus { border-color: var(--green); }
     .btn {
       width: 100%; border: none; border-radius: 8px; padding: 11px 14px;
-      font-size: 0.96rem; font-weight: 800; cursor: pointer; color: #fff;
+      font-size: 0.95rem; font-weight: 800; cursor: pointer; color: #fff;
       background: var(--green); box-shadow: 0 4px 0 #5d8a32;
     }
     .btn:hover { background: var(--green-hover); }
-    .btn.secondary { background: #3c3a37; box-shadow: 0 3px 0 #262522; font-weight: 700; font-size: 0.84rem; padding: 8px 10px; }
-    .btn.danger { background: var(--danger); box-shadow: 0 3px 0 #8d201e; font-size: 0.84rem; padding: 8px 10px; }
+    .btn:active { transform: translateY(1px); }
+    .btn.secondary { background: #3c3a37; box-shadow: 0 3px 0 #262522; font-weight: 700; font-size: 0.83rem; padding: 8px 10px; }
+    .btn.secondary:hover { background: #4a4844; }
+    .btn.danger { background: var(--danger); box-shadow: 0 3px 0 #8d201e; font-size: 0.83rem; padding: 8px 10px; }
     .status-box {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-      padding: 9px 11px; font-size: 0.84rem; color: #d6d4d0;
-    }
-    .moves-panel {
-      flex: 1; min-height: 110px; background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 8px; overflow-y: auto; padding: 8px; font-size: 0.84rem;
-    }
-    .move-row { display: grid; grid-template-columns: 32px 1fr 1fr; padding: 3px 6px; border-radius: 4px; }
-    .move-row:nth-child(odd) { background: rgba(255,255,255,0.03); }
-    .move-num { color: var(--muted); }
-    .lb-box { max-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
-    .lb-row {
-      display: flex; justify-content: space-between; align-items: center;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 0.8rem;
-    }
-    #toast {
-      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: #1b1a18; color: #fff; border: 1px solid var(--green);
-      padding: 10px 18px; border-radius: 8px; font-size: 0.88rem; font-weight: 600;
-      display: none; z-index: 10000;
+      padding: 8px 11px; font-size: 0.83rem; color: #d6d4d0;
     }
     .offer-banner {
       background: #2b2926; border: 1px solid #f59e0b; border-radius: 8px;
-      padding: 9px 10px; font-size: 0.82rem; display: none; flex-direction: column; gap: 7px;
+      padding: 8px 10px; font-size: 0.82rem; display: none; flex-direction: column; gap: 6px;
     }
     .chat-box {
       display: none; flex-direction: column; gap: 6px;
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
     }
-    .chat-msgs { max-height: 95px; overflow-y: auto; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
+    .chat-msgs { max-height: 85px; overflow-y: auto; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
     .chat-input-row { display: flex; gap: 6px; }
     .chat-input-row input { margin: 0; padding: 6px 8px; font-size: 0.82rem; }
     .chat-input-row button { width: auto; padding: 6px 10px; font-size: 0.8rem; }
+    .moves-panel {
+      flex: 1; min-height: 95px; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; overflow-y: auto; padding: 8px; font-size: 0.84rem;
+    }
+    .move-row { display: grid; grid-template-columns: 30px 1fr 1fr; padding: 3px 6px; border-radius: 4px; }
+    .move-row:nth-child(odd) { background: rgba(255,255,255,0.03); }
+    .move-num { color: var(--muted); }
+    .lb-box { max-height: 115px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .lb-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 0.8rem;
+    }
     #analysisModal {
       position: fixed; inset: 0; background: rgba(15,14,12,0.88); backdrop-filter: blur(6px);
       display: none; align-items: center; justify-content: center; z-index: 6000;
@@ -211,10 +196,15 @@
     .tag-good { color: #81b64c; font-weight: 700; }
     .tag-inaccuracy { color: #f59e0b; font-weight: 700; }
     .tag-blunder { color: #ef4444; font-weight: 700; }
+    #toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #1b1a18; color: #fff; border: 1px solid var(--green);
+      padding: 10px 18px; border-radius: 8px; font-size: 0.88rem; font-weight: 600;
+      display: none; z-index: 10000;
+    }
   </style>
 </head>
 <body>
-  <!-- LOGIN / REGISTER OVERLAY -->
   <div id="authOverlay">
     <div class="auth-card">
       <div class="auth-title">♟️ Servers Satranç</div>
@@ -255,7 +245,7 @@
 
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-title">♟️ Servers Satranç <span id="apiDot" style="font-size:0.72rem;padding:2px 7px;border-radius:99px;background:#1f1e1b;border:1px solid #3c3a37;color:#9b9995;margin-left:4px;">●</span></div>
+        <div class="brand-title">♟️ Servers Satranç <span id="apiDot" style="font-size:0.7rem;padding:2px 7px;border-radius:99px;background:#1f1e1b;border:1px solid #3c3a37;color:#9b9995;">●</span></div>
         <button class="btn secondary" style="width:auto;padding:5px 10px;" onclick="logout()">Çıkış</button>
       </div>
 
@@ -309,7 +299,7 @@
       </div>
 
       <div id="chatBox" class="chat-box">
-        <div style="font-size:0.75rem;font-weight:700;color:var(--muted);">SOHBET</div>
+        <div style="font-size:0.74rem;font-weight:700;color:var(--muted);">SOHBET</div>
         <div id="chatMsgs" class="chat-msgs"></div>
         <div class="chat-input-row">
           <input id="chatInput" type="text" maxlength="140" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter') sendChat()" />
@@ -317,10 +307,10 @@
         </div>
       </div>
 
-      <div style="font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Hamleler</div>
+      <div style="font-size:0.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Hamleler</div>
       <div id="movesPanel" class="moves-panel">Henüz hamle yok.</div>
 
-      <div style="font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Liderlik Tablosu (ELO)</div>
+      <div style="font-size:0.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Liderlik Tablosu (ELO)</div>
       <div id="lbBox" class="lb-box"></div>
     </aside>
   </div>
@@ -363,10 +353,17 @@
 
     let authMode = "login";
     let currentUser = null;
-    let selectedTc = "5";
+    let savedCreds = null;
+    let selectedTc = "5", selectedBot = "medium";
     let ticket = null, gameId = null, myColor = null, manualFlip = false;
     let selected = null, legalTargets = [];
-    let state = { board: INIT_BOARD, turn: "w", white: "Beyaz", black: "Siyah", white_elo: 100, black_elo: 100, white_ms: 300000, black_ms: 300000, moves: [], status: "idle", winner: null, last_move: null };
+    let movePending = false;
+    let state = {
+      board: INIT_BOARD.map(r => r.slice()), turn: "w", white: "Beyaz", black: "Siyah",
+      white_elo: 100, black_elo: 100, white_ms: 300000, black_ms: 300000,
+      castling: { wK: true, wQ: true, bK: true, bQ: true }, en_passant: null, in_check: null,
+      moves: [], chat: [], status: "idle", winner: null, last_move: null
+    };
     let lastMoveCount = 0;
     let dragging = null, dragX = 0, dragY = 0, dragRaf = null;
     const dragGhost = document.getElementById("dragGhost");
@@ -386,7 +383,7 @@
       return data;
     }
 
-    // AUTH
+    // AUTH (Never kicks user out on F5!)
     function setAuthMode(mode) {
       authMode = mode;
       document.getElementById("tabLogin").className = "auth-tab" + (mode === "login" ? " active" : "");
@@ -407,19 +404,26 @@
           body: JSON.stringify({ username, password }),
         });
         currentUser = res.user;
+        savedCreds = { username, password };
         localStorage.setItem("satranc_user", JSON.stringify(currentUser));
+        localStorage.setItem("satranc_creds", JSON.stringify(savedCreds));
         document.getElementById("authOverlay").style.display = "none";
         updateProfileUI();
         pollLoop();
-      } catch (e) {
-        errEl.textContent = e.message;
-      }
+      } catch (e) { errEl.textContent = e.message; }
     }
 
     function logout() {
       localStorage.removeItem("satranc_user");
-      currentUser = null;
+      localStorage.removeItem("satranc_creds");
+      localStorage.removeItem("satranc_game");
+      currentUser = null; savedCreds = null; gameId = null; myColor = null;
       document.getElementById("authOverlay").style.display = "flex";
+    }
+
+    function saveActiveGame() {
+      if (gameId && myColor) localStorage.setItem("satranc_game", JSON.stringify({ gameId, myColor }));
+      else localStorage.removeItem("satranc_game");
     }
 
     function updateProfileUI() {
@@ -431,75 +435,113 @@
 
     function pickTc(tc, btn) {
       selectedTc = tc;
-      document.querySelectorAll(".tc-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tc-btn[data-tc]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function pickBot(lvl, btn) {
+      selectedBot = lvl;
+      document.querySelectorAll(".bot-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
     }
 
     function fmtClock(ms) {
       const total = Math.max(0, Math.ceil((ms || 0) / 1000));
-      const m = Math.floor(total / 60);
-      const s = total % 60;
-      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     }
 
-    function isWhite(p) { return p && p === p.toUpperCase(); }
-    function isBlack(p) { return p && p === p.toLowerCase(); }
-    function isFlipped() { return (myColor === "b") !== manualFlip; }
+    // FULL CLIENT-SIDE CHESS RULES (matches Chess.com: check safety, castling, en passant!)
+    const isW = p => p && p === p.toUpperCase();
+    const isB = p => p && p === p.toLowerCase();
+    const belongs = (p, c) => p && (c === "w" ? isW(p) : isB(p));
+    const opp = c => c === "w" ? "b" : "w";
+    const isFlipped = () => (myColor === "b") !== manualFlip;
     function toggleFlip() { manualFlip = !manualFlip; renderBoard(); }
 
-    function animatePieceGlide(piece, fromR, fromC, toR, toC, fromClientXY = null) {
-      if (!piece || !PIECE_SVG[piece]) return;
-      const rect = boardShell.getBoundingClientRect();
-      const sqSize = rect.width / 8;
-      const flip = isFlipped();
-      const toI = flip ? 7 - toR : toR, toJ = flip ? 7 - toC : toC;
-      const endX = rect.left + toJ * sqSize + sqSize * 0.05;
-      const endY = rect.top + toI * sqSize + sqSize * 0.05;
-      let startX, startY;
-      if (fromClientXY) {
-        startX = fromClientXY.x - (sqSize * 0.9) / 2;
-        startY = fromClientXY.y - (sqSize * 0.9) / 2;
-      } else {
-        const fromI = flip ? 7 - fromR : fromR, fromJ = flip ? 7 - fromC : fromC;
-        startX = rect.left + fromJ * sqSize + sqSize * 0.05;
-        startY = rect.top + fromI * sqSize + sqSize * 0.05;
+    function isAttacked(board, tr, tc, byColor) {
+      const pawn = byColor === "w" ? "P" : "p";
+      const pr = byColor === "w" ? tr + 1 : tr - 1;
+      if (pr >= 0 && pr < 8) {
+        if (tc - 1 >= 0 && board[pr][tc - 1] === pawn) return true;
+        if (tc + 1 < 8 && board[pr][tc + 1] === pawn) return true;
       }
-      const flyer = document.createElement("div");
-      flyer.style.cssText = `position:fixed;left:0;top:0;width:${sqSize*0.9}px;height:${sqSize*0.9}px;pointer-events:none;z-index:9998;will-change:transform;filter:drop-shadow(0 8px 14px rgba(0,0,0,0.4));transform:translate3d(${startX}px,${startY}px,0) scale(1.08);`;
-      flyer.innerHTML = PIECE_SVG[piece];
-      document.body.appendChild(flyer);
-      const targetSq = document.querySelector(`.sq[data-r="${toR}"][data-c="${toC}"] .piece`);
-      if (targetSq) targetSq.style.opacity = "0";
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        flyer.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
-        flyer.style.transform = `translate3d(${endX}px,${endY}px,0) scale(1)`;
-      }));
-      setTimeout(() => {
-        flyer.remove();
-        const cur = document.querySelector(`.sq[data-r="${toR}"][data-c="${toC}"] .piece`);
-        if (cur) cur.style.opacity = "1";
-      }, 290);
+      const knight = byColor === "w" ? "N" : "n";
+      for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+        const nr = tr + dr, nc = tc + dc;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === knight) return true;
+      }
+      const king = byColor === "w" ? "K" : "k";
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if ((dr || dc) && tr+dr >= 0 && tr+dr < 8 && tc+dc >= 0 && tc+dc < 8 && board[tr+dr][tc+dc] === king) return true;
+      }
+      const rq = byColor === "w" ? ["R","Q"] : ["r","q"];
+      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        let nr = tr + dr, nc = tc + dc;
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          if (board[nr][nc]) { if (rq.includes(board[nr][nc])) return true; break; }
+          nr += dr; nc += dc;
+        }
+      }
+      const bq = byColor === "w" ? ["B","Q"] : ["b","q"];
+      for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+        let nr = tr + dr, nc = tc + dc;
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          if (board[nr][nc]) { if (bq.includes(board[nr][nc])) return true; break; }
+          nr += dr; nc += dc;
+        }
+      }
+      return false;
+    }
+
+    function inCheck(board, color) {
+      const k = color === "w" ? "K" : "k";
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+        if (board[r][c] === k) return isAttacked(board, r, c, opp(color));
+      return false;
+    }
+
+    function applyLocalBoardMove(board, fr, fc, tr, tc, ep) {
+      const nb = board.map(r => r.slice());
+      const p = nb[fr][fc];
+      if (p.toLowerCase() === "p" && ep && tr === ep[0] && tc === ep[1] && !nb[tr][tc]) nb[fr][tc] = "";
+      if (p.toLowerCase() === "k" && Math.abs(tc - fc) === 2) {
+        if (tc === 6) { nb[tr][5] = nb[tr][7]; nb[tr][7] = ""; }
+        else if (tc === 2) { nb[tr][3] = nb[tr][0]; nb[tr][0] = ""; }
+      }
+      nb[tr][tc] = p; nb[fr][fc] = "";
+      if (p === "P" && tr === 0) nb[tr][tc] = "Q";
+      if (p === "p" && tr === 7) nb[tr][tc] = "q";
+      return nb;
     }
 
     function getLegalMoves(board, r, c) {
       const p = board[r][c]; if (!p) return [];
-      const w = isWhite(p), t = p.toLowerCase(), out = [];
-      const inB = (rr, cc) => rr >= 0 && rr < 8 && cc >= 0 && cc < 8;
-      const isEnemy = (rr, cc) => board[rr][cc] && (w ? isBlack(board[rr][cc]) : isWhite(board[rr][cc]));
-      const isEmpty = (rr, cc) => !board[rr][cc];
+      const color = isW(p) ? "w" : "b", enemy = opp(color), t = p.toLowerCase();
+      const raw = [], inB = (rr, cc) => rr >= 0 && rr < 8 && cc >= 0 && cc < 8;
+      const ep = state.en_passant, cast = state.castling || {};
       if (t === "p") {
-        const dir = w ? -1 : 1, startR = w ? 6 : 1;
-        if (inB(r+dir, c) && isEmpty(r+dir, c)) {
-          out.push([r+dir, c]);
-          if (r === startR && isEmpty(r+2*dir, c)) out.push([r+2*dir, c]);
+        const dir = color === "w" ? -1 : 1, sr = color === "w" ? 6 : 1;
+        if (inB(r+dir, c) && !board[r+dir][c]) {
+          raw.push([r+dir, c]);
+          if (r === sr && !board[r+2*dir][c]) raw.push([r+2*dir, c]);
         }
-        for (const dc of [-1, 1]) if (inB(r+dir, c+dc) && isEnemy(r+dir, c+dc)) out.push([r+dir, c+dc]);
+        for (const dc of [-1, 1]) {
+          if (inB(r+dir, c+dc)) {
+            if (belongs(board[r+dir][c+dc], enemy)) raw.push([r+dir, c+dc]);
+            else if (ep && ep[0] === r+dir && ep[1] === c+dc) raw.push([r+dir, c+dc]);
+          }
+        }
       } else if (t === "n") {
         for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])
-          if (inB(r+dr, c+dc) && (isEmpty(r+dr, c+dc) || isEnemy(r+dr, c+dc))) out.push([r+dr, c+dc]);
+          if (inB(r+dr, c+dc) && !belongs(board[r+dr][c+dc], color)) raw.push([r+dr, c+dc]);
       } else if (t === "k") {
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++)
-          if ((dr || dc) && inB(r+dr, c+dc) && (isEmpty(r+dr, c+dc) || isEnemy(r+dr, c+dc))) out.push([r+dr, c+dc]);
+          if ((dr || dc) && inB(r+dr, c+dc) && !belongs(board[r+dr][c+dc], color)) raw.push([r+dr, c+dc]);
+        const hr = color === "w" ? 7 : 0, rook = color === "w" ? "R" : "r";
+        if (r === hr && c === 4 && !isAttacked(board, hr, 4, enemy)) {
+          if (cast[color+"K"] && board[hr][7] === rook && !board[hr][5] && !board[hr][6] && !isAttacked(board, hr, 5, enemy) && !isAttacked(board, hr, 6, enemy)) raw.push([hr, 6]);
+          if (cast[color+"Q"] && board[hr][0] === rook && !board[hr][1] && !board[hr][2] && !board[hr][3] && !isAttacked(board, hr, 3, enemy) && !isAttacked(board, hr, 2, enemy)) raw.push([hr, 2]);
+        }
       } else {
         const dirs = [];
         if (t === "r" || t === "q") dirs.push([-1,0],[1,0],[0,-1],[0,1]);
@@ -507,19 +549,47 @@
         for (const [dr, dc] of dirs) {
           let rr = r+dr, cc = c+dc;
           while (inB(rr, cc)) {
-            if (isEmpty(rr, cc)) out.push([rr, cc]);
-            else { if (isEnemy(rr, cc)) out.push([rr, cc]); break; }
+            if (!board[rr][cc]) raw.push([rr, cc]);
+            else { if (belongs(board[rr][cc], enemy)) raw.push([rr, cc]); break; }
             rr += dr; cc += dc;
           }
         }
       }
-      return out;
+      return raw.filter(([tr, tc]) => !inCheck(applyLocalBoardMove(board, r, c, tr, tc, ep), color));
+    }
+
+    // Crisp 135ms Chess.com slide (used ONLY for click-to-move and opponent/bot moves — drag-drop is 0ms instant!)
+    function slidePiece(piece, fr, fc, tr, tc) {
+      if (!piece || !PIECE_SVG[piece]) return;
+      const rect = boardShell.getBoundingClientRect();
+      const sq = rect.width / 8, flip = isFlipped();
+      const fi = flip ? 7 - fr : fr, fj = flip ? 7 - fc : fc;
+      const ti = flip ? 7 - tr : tr, tj = flip ? 7 - tc : tc;
+      const sx = rect.left + fj * sq + sq * 0.04, sy = rect.top + fi * sq + sq * 0.04;
+      const ex = rect.left + tj * sq + sq * 0.04, ey = rect.top + ti * sq + sq * 0.04;
+
+      const flyer = document.createElement("div");
+      flyer.style.cssText = `position:fixed;left:0;top:0;width:${sq*0.92}px;height:${sq*0.92}px;pointer-events:none;z-index:9998;will-change:transform;transform:translate3d(${sx}px,${sy}px,0);`;
+      flyer.innerHTML = PIECE_SVG[piece];
+      document.body.appendChild(flyer);
+
+      const destPiece = document.querySelector(`.sq[data-r="${tr}"][data-c="${tc}"] .piece`);
+      if (destPiece) destPiece.style.visibility = "hidden";
+
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        flyer.style.transition = "transform 135ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+        flyer.style.transform = `translate3d(${ex}px,${ey}px,0)`;
+      }));
+      setTimeout(() => {
+        flyer.remove();
+        const cur = document.querySelector(`.sq[data-r="${tr}"][data-c="${tc}"] .piece`);
+        if (cur) cur.style.visibility = "visible";
+      }, 145);
     }
 
     function canControl(r, c) {
-      if (!gameId || state.status !== "active" || !myColor || state.turn !== myColor) return false;
-      const p = state.board[r][c];
-      return p && (myColor === "w" ? isWhite(p) : isBlack(p));
+      if (!gameId || state.status !== "active" || !myColor || state.turn !== myColor || movePending) return false;
+      return belongs(state.board[r][c], myColor);
     }
 
     function renderBoard() {
@@ -534,11 +604,13 @@
           sq.dataset.r = r; sq.dataset.c = c;
           if (state.last_move && ((state.last_move.fr === r && state.last_move.fc === c) || (state.last_move.tr === r && state.last_move.tc === c))) sq.classList.add("last");
           if (selected && selected.r === r && selected.c === c) sq.classList.add("sel");
+          const piece = state.board[r][c];
+          if (state.in_check && ((state.in_check === "w" && piece === "K") || (state.in_check === "b" && piece === "k"))) sq.classList.add("in-check");
           if (j === 0) { const rk = document.createElement("span"); rk.className = "coord-rank"; rk.textContent = 8 - r; sq.appendChild(rk); }
           if (i === 7) { const fl = document.createElement("span"); fl.className = "coord-file"; fl.textContent = files[c]; sq.appendChild(fl); }
-          const isLegal = legalTargets.some(([lr, lc]) => lr === r && lc === c);
-          const piece = state.board[r][c];
-          if (isLegal) { const hint = document.createElement("div"); hint.className = piece ? "hint-ring" : "hint-dot"; sq.appendChild(hint); }
+          if (legalTargets.some(([lr, lc]) => lr === r && lc === c)) {
+            const hint = document.createElement("div"); hint.className = piece ? "hint-ring" : "hint-dot"; sq.appendChild(hint);
+          }
           if (piece && PIECE_SVG[piece]) {
             const wrap = document.createElement("div");
             wrap.className = "piece";
@@ -567,22 +639,19 @@
 
       const topMs = topIsWhite ? state.white_ms : state.black_ms;
       const botMs = topIsWhite ? state.black_ms : state.white_ms;
-      const topClock = document.getElementById("topClock");
-      const botClock = document.getElementById("botClock");
-      topClock.textContent = fmtClock(topMs);
-      botClock.textContent = fmtClock(botMs);
+      const topClock = document.getElementById("topClock"), botClock = document.getElementById("botClock");
+      topClock.textContent = fmtClock(topMs); botClock.textContent = fmtClock(botMs);
       const isTopTurn = state.status === "active" && ((state.turn === "w") === topIsWhite);
       const isBotTurn = state.status === "active" && !isTopTurn;
       topClock.className = "clock" + (isTopTurn ? (topMs < 20000 ? " low" : " active") : "");
       botClock.className = "clock" + (isBotTurn ? (botMs < 20000 ? " low" : " active") : "");
 
       const mp = document.getElementById("movesPanel");
-      if (!state.moves || !state.moves.length) {
-        mp.innerHTML = '<div style="color:var(--muted)">Henüz hamle yok.</div>';
-      } else {
+      if (!state.moves || !state.moves.length) mp.innerHTML = '<div style="color:var(--muted)">Henüz hamle yok.</div>';
+      else {
         let html = "";
         for (let i = 0; i < state.moves.length; i += 2) {
-          html += `<div class="move-row"><span class="move-num">${(i/2)+1}.</span><span>${state.moves[i]?.move||""}</span><span>${state.moves[i+1]?.move||""}</span></div>`;
+          html += `<div class="move-row"><span class="move-num">${(i/2)+1}.</span><span>${esc(state.moves[i]?.move||"")}</span><span>${esc(state.moves[i+1]?.move||"")}</span></div>`;
         }
         mp.innerHTML = html; mp.scrollTop = mp.scrollHeight;
       }
@@ -599,7 +668,7 @@
       e.preventDefault();
       selected = { r, c }; legalTargets = getLegalMoves(state.board, r, c); dragging = { r, c, piece };
       const sqSize = boardShell.clientWidth / 8;
-      dragGhost.style.width = (sqSize * 1.08) + "px"; dragGhost.style.height = (sqSize * 1.08) + "px";
+      dragGhost.style.width = (sqSize * 1.05) + "px"; dragGhost.style.height = (sqSize * 1.05) + "px";
       dragGhost.innerHTML = PIECE_SVG[piece]; dragGhost.style.display = "block";
       dragX = e.clientX; dragY = e.clientY; updateDragGhost(); renderBoard();
     }
@@ -619,7 +688,8 @@
         const j = Math.floor((x / rect.width) * 8), i = Math.floor((y / rect.height) * 8);
         const flip = isFlipped(), tr = flip ? 7 - i : i, tc = flip ? 7 - j : j;
         if ((tr !== from.r || tc !== from.c) && legalTargets.some(([lr, lc]) => lr === tr && lc === tc)) {
-          submitMove(from.r, from.c, tr, tc, { x: e.clientX, y: e.clientY });
+          // 0ms INSTANT DROP — exactly like Chess.com!
+          submitMove(from.r, from.c, tr, tc, false);
           return;
         }
       }
@@ -627,26 +697,52 @@
     });
 
     function onSquareClick(r, c) {
-      if (!gameId || state.status !== "active" || !myColor || state.turn !== myColor) return;
-      if (selected && legalTargets.some(([lr, lc]) => lr === r && lc === c)) { submitMove(selected.r, selected.c, r, c, null); return; }
+      if (!gameId || state.status !== "active" || !myColor || state.turn !== myColor || movePending) return;
+      if (selected && legalTargets.some(([lr, lc]) => lr === r && lc === c)) {
+        // Snappy 135ms Chess.com slide on click-to-move!
+        submitMove(selected.r, selected.c, r, c, true);
+        return;
+      }
       if (canControl(r, c)) { selected = { r, c }; legalTargets = getLegalMoves(state.board, r, c); renderBoard(); }
       else { selected = null; legalTargets = []; renderBoard(); }
     }
 
-    async function submitMove(fr, fc, tr, tc, dropXY = null) {
+    async function submitMove(fr, fc, tr, tc, shouldSlide) {
       const movedPiece = state.board[fr][fc];
+      const prevBoard = state.board.map(r => r.slice());
+      const prevLast = state.last_move;
+      const prevTurn = state.turn;
+
+      // OPTIMISTIC 0ms UI UPDATE (Zero network lag!)
       selected = null; legalTargets = [];
+      state.board = applyLocalBoardMove(state.board, fr, fc, tr, tc, state.en_passant);
+      state.last_move = { fr, fc, tr, tc };
+      state.turn = opp(myColor);
+      state.in_check = inCheck(state.board, state.turn) ? state.turn : null;
+      lastMoveCount += 1;
+      movePending = true;
+      renderBoard();
+      if (shouldSlide) slidePiece(movedPiece, fr, fc, tr, tc);
+
       try {
-        state = await api(`/chess/game/${gameId}/move`, {
+        const res = await api(`/chess/game/${gameId}/move`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ color: myColor, fr, fc, tr, tc }),
         });
+        state = res;
         lastMoveCount = state.moves.length;
+        movePending = false;
         updateStatusText();
         renderBoard();
-        animatePieceGlide(movedPiece, fr, fc, tr, tc, dropXY);
-      } catch (e) { toast(e.message); renderBoard(); }
+      } catch (e) {
+        // Rollback on server error
+        state.board = prevBoard; state.last_move = prevLast; state.turn = prevTurn;
+        lastMoveCount = Math.max(0, lastMoveCount - 1);
+        movePending = false;
+        toast(e.message);
+        renderBoard();
+      }
     }
 
     function updateStatusText() {
@@ -659,9 +755,10 @@
 
       const postRow = document.getElementById("postGameRow");
       if (state.status === "finished") {
+        const reasonTxt = { sah_mat: "Şah Mat", pat: "Pat", teslim: "Teslim", sure_bitti: "Süre Bitti", berabere: "Berabere" }[state.reason] || "";
         box.textContent = state.winner === "Berabere"
-          ? "Oyun Berabere Bitti!"
-          : `Oyun Bitti! Kazanan: ${state.winner} (+${state.elo_delta || 0} ELO)`;
+          ? `Oyun Berabere! (${reasonTxt})`
+          : `Oyun Bitti (${reasonTxt}) • Kazanan: ${state.winner} (+${state.elo_delta || 0} ELO)`;
         postRow.style.display = "flex";
         document.getElementById("btnRematch").style.display = isBot ? "none" : "block";
       } else if (state.status === "active") {
@@ -670,11 +767,8 @@
         postRow.style.display = "none";
       }
 
-      const drawB = document.getElementById("drawBanner");
-      drawB.style.display = (state.status === "active" && state.draw_offer && myColor && state.draw_offer !== myColor) ? "flex" : "none";
-
-      const remB = document.getElementById("rematchBanner");
-      remB.style.display = (state.status === "finished" && state.rematch_offer && myColor && state.rematch_offer !== myColor) ? "flex" : "none";
+      document.getElementById("drawBanner").style.display = (state.status === "active" && state.draw_offer && myColor && state.draw_offer !== myColor) ? "flex" : "none";
+      document.getElementById("rematchBanner").style.display = (state.status === "finished" && state.rematch_offer && myColor && state.rematch_offer !== myColor) ? "flex" : "none";
 
       if (state.chat) {
         const cm = document.getElementById("chatMsgs");
@@ -687,8 +781,7 @@
       if (!gameId || !myColor) return;
       try {
         state = await api(`/chess/game/${gameId}/draw`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color: myColor }) });
-        toast("Berabere teklifi gönderildi.");
-        updateStatusText();
+        toast("Berabere teklifi gönderildi."); updateStatusText();
       } catch (e) { toast(e.message); }
     }
 
@@ -701,8 +794,7 @@
     }
 
     async function sendChat() {
-      const inp = document.getElementById("chatInput");
-      const text = inp.value.trim();
+      const inp = document.getElementById("chatInput"), text = inp.value.trim();
       if (!text || !gameId || !currentUser) return;
       inp.value = "";
       try {
@@ -715,8 +807,7 @@
       if (!gameId || !myColor) return;
       try {
         state = await api(`/chess/game/${gameId}/rematch`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color: myColor }) });
-        toast("Tekrar oyna isteği gönderildi!");
-        updateStatusText();
+        toast("Tekrar oyna isteği gönderildi!"); updateStatusText();
       } catch (e) { toast(e.message); }
     }
 
@@ -725,23 +816,16 @@
       try {
         const g = await api(`/chess/game/${gameId}/rematch/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color: myColor, accept }) });
         if (accept && g.rematch_game_id) {
-          gameId = g.rematch_game_id;
-          myColor = myColor === "w" ? "b" : "w";
-          lastMoveCount = 0;
-          toast("Yeni maç başladı!");
-          await pollLoop();
-        } else {
-          state = g; updateStatusText();
-        }
+          gameId = g.rematch_game_id; myColor = myColor === "w" ? "b" : "w"; lastMoveCount = 0; saveActiveGame();
+          toast("Yeni maç başladı!"); await pollLoop();
+        } else { state = g; updateStatusText(); }
       } catch (e) { toast(e.message); }
     }
 
     async function openAnalysis() {
       if (!gameId) return;
-      const modal = document.getElementById("analysisModal");
-      const body = document.getElementById("analysisBody");
-      modal.style.display = "flex";
-      body.textContent = "Analiz ediliyor...";
+      const modal = document.getElementById("analysisModal"), body = document.getElementById("analysisBody");
+      modal.style.display = "flex"; body.textContent = "Analiz ediliyor...";
       try {
         const a = await api(`/chess/game/${gameId}/analyze`);
         const sw = a.summary.w, sb = a.summary.b;
@@ -767,26 +851,17 @@
       } catch (e) { body.textContent = "Analiz hatası: " + e.message; }
     }
 
-    let selectedBot = "medium";
-    function pickBot(lvl, btn) {
-      selectedBot = lvl;
-      document.querySelectorAll(".bot-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-    }
-
     async function playBot() {
       if (!currentUser) return;
-      const level = selectedBot;
       try {
         const g = await api("/chess/bot", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nick: currentUser.username, level, time_control: selectedTc }),
+          body: JSON.stringify({ nick: currentUser.username, level: selectedBot, time_control: selectedTc }),
         });
         ticket = null; gameId = g.game_id; myColor = "w"; manualFlip = false;
-        state = g; lastMoveCount = 0;
+        state = g; lastMoveCount = 0; saveActiveGame();
         document.getElementById("btnCancel").style.display = "none";
-        document.getElementById("btnResign").style.display = "block";
         updateStatusText(); renderBoard();
         toast(`${g.black} ile maç başladı!`);
       } catch (e) { toast(e.message); }
@@ -801,13 +876,12 @@
           body: JSON.stringify({ nick: currentUser.username, time_control: selectedTc }),
         });
         if (data.status === "matched") {
-          ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false;
+          ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; saveActiveGame();
           document.getElementById("btnCancel").style.display = "none";
-          document.getElementById("btnResign").style.display = "block";
           toast(`Eşleşildi! Rakip: ${data.opponent}`);
           await pollLoop();
         } else {
-          ticket = data.ticket; gameId = null; myColor = null;
+          ticket = data.ticket; gameId = null; myColor = null; saveActiveGame();
           document.getElementById("btnCancel").style.display = "block";
           document.getElementById("statusBox").textContent = `${selectedTc} dk için rakip aranıyor...`;
         }
@@ -834,88 +908,115 @@
       } catch (e) { toast(e.message); }
     }
 
+    let slowTick = 0;
     async function pollLoop() {
       if (!currentUser) return;
+      slowTick++;
       try {
         if (ticket) {
           const data = await api(`/chess/matchmake?ticket=${encodeURIComponent(ticket)}`);
           if (data.status === "matched") {
-            ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false;
+            ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; saveActiveGame();
             document.getElementById("btnCancel").style.display = "none";
-            document.getElementById("btnResign").style.display = "block";
             toast(`Eşleşildi! Rakip: ${data.opponent}`);
           }
         }
-        if (gameId && !dragging) {
-          const g = await api(`/chess/game/${gameId}`);
-          if (g.rematch_game_id && g.rematch_game_id !== gameId && myColor) {
-            gameId = g.rematch_game_id;
-            myColor = myColor === "w" ? "b" : "w";
-            lastMoveCount = 0;
-            toast("Rakip tekrar oynamayı kabul etti! Yeni maç başladı.");
-            const ng = await api(`/chess/game/${gameId}`);
-            state = ng; updateStatusText(); renderBoard();
-          } else {
-            const changed = g.moves.length !== lastMoveCount || g.status !== state.status;
-            const hadNewMove = g.moves.length > lastMoveCount && g.last_move;
-            state = g;
-            updateStatusText();
-            if (changed) {
-              lastMoveCount = g.moves.length;
-              renderBoard();
-              if (hadNewMove) {
-                const lm = g.last_move;
-                animatePieceGlide(g.board[lm.tr][lm.tc], lm.fr, lm.fc, lm.tr, lm.tc, null);
-              }
+        if (gameId && !dragging && !movePending) {
+          try {
+            const g = await api(`/chess/game/${gameId}`);
+            if (g.rematch_game_id && g.rematch_game_id !== gameId && myColor) {
+              gameId = g.rematch_game_id; myColor = myColor === "w" ? "b" : "w"; lastMoveCount = 0; saveActiveGame();
+              toast("Rakip tekrar oynamayı kabul etti! Yeni maç başladı.");
+              const ng = await api(`/chess/game/${gameId}`);
+              state = ng; updateStatusText(); renderBoard();
             } else {
-              renderBarsAndMoves();
+              const changed = g.moves.length !== lastMoveCount || g.status !== state.status;
+              const hadNewMove = g.moves.length > lastMoveCount && g.last_move;
+              state = g;
+              updateStatusText();
+              if (changed) {
+                lastMoveCount = g.moves.length;
+                renderBoard();
+                if (hadNewMove) {
+                  const lm = g.last_move;
+                  slidePiece(g.board[lm.tr][lm.tc], lm.fr, lm.fc, lm.tr, lm.tc);
+                }
+              } else {
+                renderBarsAndMoves();
+              }
+            }
+          } catch {
+            // Game vanished after server reboot
+            gameId = null; myColor = null; saveActiveGame();
+          }
+        }
+
+        // Update profile/health/leaderboard every ~3 ticks (~1.2s) to keep moves blazing fast
+        if (slowTick % 3 === 1) {
+          try {
+            const prof = await api(`/auth/profile?username=${encodeURIComponent(currentUser.username)}`);
+            currentUser = prof;
+            localStorage.setItem("satranc_user", JSON.stringify(currentUser));
+            updateProfileUI();
+          } catch {
+            // Silently restore session if Render just restarted (NEVER kick user out on F5!)
+            if (savedCreds) {
+              try {
+                const res = await api("/auth/session", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    username: savedCreds.username, password: savedCreds.password,
+                    elo: currentUser.elo ?? 100, wins: currentUser.wins ?? 0,
+                    losses: currentUser.losses ?? 0, draws: currentUser.draws ?? 0,
+                  }),
+                });
+                currentUser = res.user;
+                localStorage.setItem("satranc_user", JSON.stringify(currentUser));
+                updateProfileUI();
+              } catch {}
             }
           }
-        }
-        try {
-          const prof = await api(`/auth/profile?username=${encodeURIComponent(currentUser.username)}`);
-          currentUser = prof;
-          localStorage.setItem("satranc_user", JSON.stringify(currentUser));
-          updateProfileUI();
-        } catch (pe) {
-          if (String(pe.message).includes("Kullanici bulunamadi")) {
-            logout();
-            return;
+          const h = await fetch("/health").then(r => r.json()).catch(() => null);
+          const dot = document.getElementById("apiDot");
+          if (dot && h) {
+            dot.textContent = h.cmd_online ? "● Çevrimiçi" : "● Çevrimdışı";
+            dot.style.color = h.cmd_online ? "#81b64c" : "#ef4444";
+            dot.style.borderColor = h.cmd_online ? "#81b64c" : "#ef4444";
           }
+          const lb = await api("/leaderboard");
+          const lbBox = document.getElementById("lbBox");
+          const players = lb.players || [];
+          lbBox.innerHTML = players.length ? players.map((p, idx) => `
+            <div class="lb-row">
+              <span><strong>#${idx+1} ${esc(p.username)}</strong> (${p.wins}G/${p.losses}M)</span>
+              <span style="color:var(--green);font-weight:800;">${p.elo}</span>
+            </div>`).join("") : '<div style="color:var(--muted);font-size:0.8rem;">Henüz oyuncu yok.</div>';
         }
-        const h = await fetch("/health").then(r => r.json()).catch(() => null);
-        const dot = document.getElementById("apiDot");
-        if (dot && h) {
-          dot.textContent = h.cmd_online ? "● Çevrimiçi" : "● Çevrimdışı";
-          dot.style.color = h.cmd_online ? "#81b64c" : "#ef4444";
-          dot.style.borderColor = h.cmd_online ? "#81b64c" : "#ef4444";
-        }
-        const lb = await api("/leaderboard");
-        const lbBox = document.getElementById("lbBox");
-        const players = lb.players || [];
-        lbBox.innerHTML = players.length ? players.map((p, idx) => `
-          <div class="lb-row">
-            <span><strong>#${idx+1} ${esc(p.username)}</strong> (${p.wins}G/${p.losses}M)</span>
-            <span style="color:var(--green);font-weight:800;">${p.elo}</span>
-          </div>`).join("") : '<div style="color:var(--muted);font-size:0.8rem;">Henüz oyuncu yok.</div>';
       } catch {}
     }
 
     function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
 
-    // Auto-restore saved user
+    // Restore session & active game immediately on F5
     try {
       const saved = JSON.parse(localStorage.getItem("satranc_user") || "null");
+      const creds = JSON.parse(localStorage.getItem("satranc_creds") || "null");
+      const ag = JSON.parse(localStorage.getItem("satranc_game") || "null");
       if (saved && saved.username) {
         currentUser = saved;
+        savedCreds = creds;
         document.getElementById("authOverlay").style.display = "none";
         updateProfileUI();
+        if (ag && ag.gameId && ag.myColor) {
+          gameId = ag.gameId; myColor = ag.myColor;
+        }
       }
     } catch {}
 
     renderBoard();
     pollLoop();
-    setInterval(pollLoop, 700);
+    setInterval(pollLoop, 380);
   </script>
 </body>
 </html>
