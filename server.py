@@ -174,7 +174,7 @@ class AccountStore:
                 "username": uname,
                 "salt": salt,
                 "pw_hash": self._hash_pw(password, salt),
-                "elo": 1000,
+                "elo": 100,
                 "wins": 0,
                 "losses": 0,
                 "draws": 0,
@@ -203,14 +203,14 @@ class AccountStore:
     def get_elo(self, username: str) -> int:
         with self._lock:
             u = self.users.get(username.strip().lower())
-            return u["elo"] if u else 1000
+            return u["elo"] if u else 100
 
     def record_match(self, white: str, black: str, winner: str, reason: str, time_control: str, move_count: int) -> dict:
         with self._lock:
             w_user = self.users.get(white.lower())
             b_user = self.users.get(black.lower())
-            w_elo = w_user["elo"] if w_user else 1000
-            b_elo = b_user["elo"] if b_user else 1000
+            w_elo = w_user["elo"] if w_user else 100
+            b_elo = b_user["elo"] if b_user else 100
 
             k = 32
             exp_w = 1.0 / (1.0 + 10.0 ** ((b_elo - w_elo) / 400.0))
@@ -221,8 +221,8 @@ class AccountStore:
             if score_w == 0.0 and delta > -1:
                 delta = -1
 
-            new_w_elo = max(100, w_elo + delta)
-            new_b_elo = max(100, b_elo - delta)
+            new_w_elo = max(0, w_elo + delta)
+            new_b_elo = max(0, b_elo - delta)
 
             if w_user:
                 w_user["elo"] = new_w_elo
@@ -800,12 +800,30 @@ def run_heartbeat_client(remote_url: str, api_key: str, config_dir: str) -> int:
 
     def _save_local(data: dict) -> None:
         try:
+            users_txt = os.path.join(config_dir, "users.txt")
+            logs_txt = os.path.join(config_dir, "match_logs.txt")
             if isinstance(data.get("users"), dict):
                 with open(users_file, "w", encoding="utf-8") as f:
                     json.dump(data["users"], f, ensure_ascii=False, indent=2)
+                with open(users_txt, "w", encoding="utf-8") as f:
+                    f.write("KULLANICI | ELO | GALIBIYET | MAGLUBIYET | KAYIT\n")
+                    f.write("-" * 64 + "\n")
+                    for u in sorted(data["users"].values(), key=lambda x: -x.get("elo", 100)):
+                        f.write(
+                            f"{u.get('username','?')} | ELO: {u.get('elo',100)} | "
+                            f"{u.get('wins',0)}G / {u.get('losses',0)}M | {u.get('created_at','')}\n"
+                        )
             if isinstance(data.get("match_logs"), list):
                 with open(logs_file, "w", encoding="utf-8") as f:
                     json.dump(data["match_logs"], f, ensure_ascii=False, indent=2)
+                with open(logs_txt, "w", encoding="utf-8") as f:
+                    for m in data["match_logs"]:
+                        f.write(
+                            f"[{m.get('time','')}] {m.get('white','?')} vs {m.get('black','?')} | "
+                            f"{m.get('time_control','?')} dk | Kazanan: {m.get('winner','?')} "
+                            f"(+{m.get('elo_delta',0)} ELO) | Sebep: {m.get('reason','')} | "
+                            f"{m.get('moves',0)} hamle\n"
+                        )
         except Exception:
             pass
 

@@ -234,7 +234,7 @@
 
       <div class="profile-box">
         <div><strong id="meName">-</strong> <span id="meStats" style="color:var(--muted)"></span></div>
-        <div style="color:var(--green);font-weight:800;">ELO: <span id="meElo">1000</span></div>
+        <div style="color:var(--green);font-weight:800;">ELO: <span id="meElo">100</span></div>
       </div>
 
       <div class="tc-grid">
@@ -292,7 +292,7 @@
     let selectedTc = "5";
     let ticket = null, gameId = null, myColor = null, manualFlip = false;
     let selected = null, legalTargets = [];
-    let state = { board: INIT_BOARD, turn: "w", white: "Beyaz", black: "Siyah", white_elo: 1000, black_elo: 1000, white_ms: 300000, black_ms: 300000, moves: [], status: "idle", winner: null, last_move: null };
+    let state = { board: INIT_BOARD, turn: "w", white: "Beyaz", black: "Siyah", white_elo: 100, black_elo: 100, white_ms: 300000, black_ms: 300000, moves: [], status: "idle", winner: null, last_move: null };
     let lastMoveCount = 0;
     let dragging = null, dragX = 0, dragY = 0, dragRaf = null;
     const dragGhost = document.getElementById("dragGhost");
@@ -484,8 +484,8 @@
       const flip = isFlipped(), topIsWhite = flip;
       document.getElementById("topName").textContent = topIsWhite ? state.white : state.black;
       document.getElementById("botName").textContent = topIsWhite ? state.black : state.white;
-      document.getElementById("topElo").textContent = `(${topIsWhite ? (state.white_elo || 1000) : (state.black_elo || 1000)})`;
-      document.getElementById("botElo").textContent = `(${topIsWhite ? (state.black_elo || 1000) : (state.white_elo || 1000)})`;
+      document.getElementById("topElo").textContent = `(${topIsWhite ? (state.white_elo ?? 100) : (state.black_elo ?? 100)})`;
+      document.getElementById("botElo").textContent = `(${topIsWhite ? (state.black_elo ?? 100) : (state.white_elo ?? 100)})`;
       document.getElementById("topAvatar").className = "avatar " + (topIsWhite ? "white" : "black");
       document.getElementById("topAvatar").textContent = topIsWhite ? "♔" : "♚";
       document.getElementById("botAvatar").className = "avatar " + (topIsWhite ? "black" : "white");
