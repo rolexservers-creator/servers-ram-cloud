@@ -606,7 +606,7 @@ class RamCloudHandler(BaseHTTPRequestHandler):
                 offline_html = (
                     "<!DOCTYPE html><html lang='tr'><head><meta charset='UTF-8'>"
                     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    "<title>servers.ll.app — Kapali</title>"
+                    "<title>Servers Satranç — Kapali</title>"
                     "<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;"
                     "background:#1e1d1b;color:#f3f3f3;font-family:sans-serif;text-align:center}"
                     ".box{background:#262522;border:1px solid #3c3a37;padding:32px 40px;border-radius:12px}"
@@ -843,7 +843,7 @@ def run_heartbeat_client(remote_url: str, api_key: str, config_dir: str) -> int:
 
     line = "=" * 68
     print(f"\n{line}")
-    print("  servers.ll.app — SATRANC CMD KONTROL PANELI")
+    print("  Servers Satranc — CMD KONTROL PANELI")
     print(line)
     print(f"  SITE URL       : {remote}")
     print(f"  PUBLIC API KEY : {api_key}")
