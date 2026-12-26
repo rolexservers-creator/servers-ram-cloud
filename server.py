@@ -330,6 +330,13 @@ class RamCloudServer(ThreadingHTTPServer):
         self.api_key = api_key
         self.max_item_bytes = max_item_bytes
         self.chess = ChessManager()
+        self.require_heartbeat = bool(os.environ.get("RENDER"))
+        self.last_heartbeat: float = 0.0
+
+    def is_cmd_online(self) -> bool:
+        if not self.require_heartbeat:
+            return True
+        return (time.time() - self.last_heartbeat) <= 12.0
 
 
 class RamCloudHandler(BaseHTTPRequestHandler):
@@ -386,6 +393,39 @@ class RamCloudHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path, query = self._parse_url()
+
+        if path == "/health" or path == "/api/health":
+            self._send_json(HTTPStatus.OK, {
+                "status": "online" if self.server.is_cmd_online() else "offline",
+                "cmd_online": self.server.is_cmd_online(),
+                "service": "ram-cloud-api",
+                "storage": "ram-only",
+            })
+            return
+
+        if not self.server.is_cmd_online():
+            if path == "/" or path == "/index.html":
+                offline_html = (
+                    "<!DOCTYPE html><html lang='tr'><head><meta charset='UTF-8'>"
+                    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                    "<title>servers.ll.app — Kapali</title>"
+                    "<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;"
+                    "background:#1e1d1b;color:#f3f3f3;font-family:sans-serif;text-align:center}"
+                    ".box{background:#262522;border:1px solid #3c3a37;padding:32px 40px;border-radius:12px}"
+                    "h1{color:#ef4444;margin:0 0 10px}p{color:#9b9995;margin:0}</style></head>"
+                    "<body><div class='box'><h1>Site Kapali</h1>"
+                    "<p>Sunucu sahibi CMD penceresini kapatti. Tekrar acildiginda site aktif olacaktir.</p>"
+                    "</div></body></html>"
+                ).encode("utf-8")
+                self.send_response(HTTPStatus.SERVICE_UNAVAILABLE)
+                self._send_cors_headers()
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(offline_html)))
+                self.end_headers()
+                self.wfile.write(offline_html)
+                return
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Site kapali (CMD acik degil)"})
+            return
 
         if path == "/" or path == "/index.html":
             base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -531,6 +571,28 @@ class RamCloudHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path, query = self._parse_url()
+
+        if path == "/heartbeat":
+            if not self._check_auth(query):
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing API key"})
+                return
+            self.server.last_heartbeat = time.time()
+            self._send_json(HTTPStatus.OK, {"online": True})
+            return
+
+        if path == "/heartbeat/stop":
+            if not self._check_auth(query):
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing API key"})
+                return
+            self.server.last_heartbeat = 0.0
+            self.server.store.clear()
+            self._send_json(HTTPStatus.OK, {"online": False})
+            return
+
+        if not self.server.is_cmd_online():
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Site kapali (CMD acik degil)"})
+            return
+
         if path.startswith("/chess/"):
             if not self._check_auth(query):
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing API key"})
@@ -758,7 +820,47 @@ def main() -> int:
     parser.add_argument("--local-only", action="store_true", help="Disable public internet tunnel")
     parser.add_argument("--direct", action="store_true", help="Direct mode (0.0.0.0, no third-party tunnel)")
     parser.add_argument("--api-key", default=env_key, help="Optional fixed API key (random if omitted)")
+    parser.add_argument("--heartbeat-url", default="", help="Keep a remote Render site online while this CMD runs")
     args = parser.parse_args()
+
+    if args.heartbeat_url.strip():
+        import urllib.request
+        remote = args.heartbeat_url.strip().rstrip("/")
+        key = args.api_key.strip() or f"ramcloud_{secrets.token_urlsafe(24)}"
+        line = "=" * 68
+        print(f"\n{line}")
+        print("  servers.ll.app — CMD KONTROL PANELI (Acikken site ACIK)")
+        print(line)
+        print(f"  SITE URL       : {remote}")
+        print(f"  PUBLIC API KEY : {key}")
+        print(line)
+        print("  Bu CMD acik oldugu surece site aciktir.")
+        print("  Kapattigin anda site kapanir (Ctrl+C veya pencereyi kapat).\n", flush=True)
+
+        stop_flag = threading.Event()
+
+        def _send(ep: str) -> bool:
+            try:
+                req = urllib.request.Request(f"{remote}{ep}", data=b"{}", method="POST", headers={"X-API-Key": key, "Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=8) as r:
+                    return r.status == 200
+            except Exception:
+                return False
+
+        def _on_exit(*_a) -> None:
+            stop_flag.set()
+            _send("/heartbeat/stop")
+
+        signal.signal(signal.SIGINT, _on_exit)
+        signal.signal(signal.SIGTERM, _on_exit)
+        atexit.register(lambda: _send("/heartbeat/stop"))
+
+        while not stop_flag.is_set():
+            ok = _send("/heartbeat")
+            ts = time.strftime("%H:%M:%S")
+            print(f"[{ts}] Site durumu: {'ONLINE' if ok else 'Baglaniyor...'}", flush=True)
+            stop_flag.wait(4.0)
+        return 0
 
     if args.max_mb <= 0 or args.max_item_mb <= 0:
         print("Error: --max-mb and --max-item-mb must be positive integers.", file=sys.stderr)
