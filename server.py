@@ -458,6 +458,135 @@ class ChessManager:
                 })
             return out[-20:]
 
+    BOT_PROFILES = {
+        "easy": ("Kolay Bot", 250),
+        "medium": ("Orta Bot", 600),
+        "hard": ("Zor Bot", 1200),
+    }
+
+    PIECE_VAL = {"p": 10, "n": 30, "b": 32, "r": 50, "q": 90, "k": 900}
+
+    def _legal_moves_for(self, board: list[list[str]], color: str) -> list[tuple[int, int, int, int]]:
+        moves = []
+        is_w = (color == "w")
+        for r in range(8):
+            for c in range(8):
+                p = board[r][c]
+                if not p or (is_w and not self._is_white(p)) or (not is_w and not self._is_black(p)):
+                    continue
+                t = p.lower()
+                if t == "p":
+                    d = -1 if is_w else 1
+                    sr = 6 if is_w else 1
+                    if 0 <= r + d < 8 and not board[r + d][c]:
+                        moves.append((r, c, r + d, c))
+                        if r == sr and not board[r + 2 * d][c]:
+                            moves.append((r, c, r + 2 * d, c))
+                    for dc in (-1, 1):
+                        nr, nc = r + d, c + dc
+                        if 0 <= nr < 8 and 0 <= nc < 8 and board[nr][nc]:
+                            if (is_w and self._is_black(board[nr][nc])) or (not is_w and self._is_white(board[nr][nc])):
+                                moves.append((r, c, nr, nc))
+                elif t == "n":
+                    for dr, dc in ((-2,-1),(-2,1),(-1,-2),(-1,2),(1,-2),(1,2),(2,-1),(2,1)):
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < 8 and 0 <= nc < 8:
+                            tgt = board[nr][nc]
+                            if not tgt or (is_w and self._is_black(tgt)) or (not is_w and self._is_white(tgt)):
+                                moves.append((r, c, nr, nc))
+                elif t == "k":
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            if dr == 0 and dc == 0:
+                                continue
+                            nr, nc = r + dr, c + dc
+                            if 0 <= nr < 8 and 0 <= nc < 8:
+                                tgt = board[nr][nc]
+                                if not tgt or (is_w and self._is_black(tgt)) or (not is_w and self._is_white(tgt)):
+                                    moves.append((r, c, nr, nc))
+                else:
+                    dirs = []
+                    if t in ("r", "q"):
+                        dirs.extend([(-1,0),(1,0),(0,-1),(0,1)])
+                    if t in ("b", "q"):
+                        dirs.extend([(-1,-1),(-1,1),(1,-1),(1,1)])
+                    for dr, dc in dirs:
+                        nr, nc = r + dr, c + dc
+                        while 0 <= nr < 8 and 0 <= nc < 8:
+                            tgt = board[nr][nc]
+                            if not tgt:
+                                moves.append((r, c, nr, nc))
+                            else:
+                                if (is_w and self._is_black(tgt)) or (not is_w and self._is_white(tgt)):
+                                    moves.append((r, c, nr, nc))
+                                break
+                            nr += dr
+                            nc += dc
+        return moves
+
+    def _pick_bot_move(self, board: list[list[str]], level: str) -> Optional[tuple[int, int, int, int]]:
+        import random
+        moves = self._legal_moves_for(board, "b")
+        if not moves:
+            return None
+        if level == "easy":
+            caps = [m for m in moves if board[m[2]][m[3]]]
+            if caps and random.random() < 0.45:
+                return random.choice(caps)
+            return random.choice(moves)
+
+        def score_move(m: tuple[int, int, int, int]) -> float:
+            fr, fc, tr, tc = m
+            tgt = board[tr][tc]
+            s = self.PIECE_VAL.get(tgt.lower(), 0) * 10 if tgt else 0
+            # Center control bonus
+            if 2 <= tr <= 5 and 2 <= tc <= 5:
+                s += 3
+            if level == "hard":
+                # 1-ply opponent reply check (avoid hanging piece)
+                saved_from, saved_to = board[fr][fc], board[tr][tc]
+                board[tr][tc], board[fr][fc] = saved_from, ""
+                opp_moves = self._legal_moves_for(board, "w")
+                max_loss = 0
+                for _, _, otr, otc in opp_moves:
+                    otgt = board[otr][otc]
+                    if otgt:
+                        v = self.PIECE_VAL.get(otgt.lower(), 0) * 9
+                        if v > max_loss:
+                            max_loss = v
+                board[fr][fc], board[tr][tc] = saved_from, saved_to
+                s -= max_loss
+            return s + random.random() * 1.5
+
+        return max(moves, key=score_move)
+
+    def start_bot_game(self, nick: str, level: str = "medium", time_control: str = "5") -> dict:
+        nick = (nick or "Oyuncu").strip()[:24] or "Oyuncu"
+        lvl = level if level in self.BOT_PROFILES else "medium"
+        bot_name, bot_elo = self.BOT_PROFILES[lvl]
+        tc = time_control if time_control in self.TIME_CONTROLS else "5"
+        with self._lock:
+            g = self._new_game(nick, bot_name, tc)
+            g["black_elo"] = bot_elo
+            g["bot_level"] = lvl
+            return dict(g)
+
+    def _schedule_bot_reply(self, gid: str) -> None:
+        def _run() -> None:
+            time.sleep(0.45)
+            with self._lock:
+                g = self._games.get(gid)
+                if not g or g["status"] != "active" or g["turn"] != "b" or not g.get("bot_level"):
+                    return
+                m = self._pick_bot_move(g["board"], g["bot_level"])
+                if not m:
+                    self._finish_game_locked(g, g["white"], "mat")
+                    return
+                fr, fc, tr, tc = m
+            self.make_move(gid, "b", fr, fc, tr, tc)
+
+        threading.Thread(target=_run, daemon=True).start()
+
     def make_move(self, gid: str, color: str, fr: int, fc: int, tr: int, tc: int) -> tuple[bool, str, Optional[dict]]:
         with self._lock:
             g = self._games.get(gid)
@@ -500,6 +629,8 @@ class ChessManager:
             else:
                 g["turn"] = "b" if color == "w" else "w"
                 g["last_tick"] = time.time()
+                if g.get("bot_level") and g["turn"] == "b":
+                    self._schedule_bot_reply(gid)
 
             return True, "ok", dict(g)
 
@@ -741,6 +872,15 @@ class RamCloudHandler(BaseHTTPRequestHandler):
         if path == "/chess/matchmake":
             res = self.server.chess.matchmake(str(body.get("nick", "Oyuncu")), str(body.get("time_control", "5")))
             self._send_json(HTTPStatus.OK, res)
+            return
+
+        if path == "/chess/bot":
+            g = self.server.chess.start_bot_game(
+                str(body.get("nick", "Oyuncu")),
+                str(body.get("level", "medium")),
+                str(body.get("time_control", "5")),
+            )
+            self._send_json(HTTPStatus.OK, g)
             return
 
         if path == "/chess/cancel":

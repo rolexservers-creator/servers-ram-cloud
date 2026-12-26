@@ -245,6 +245,14 @@
       </div>
 
       <button id="btnPlay" class="btn" onclick="findMatch()">Oyna — Rakip Bul</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <select id="botLevel" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:0.82rem;font-weight:700;">
+          <option value="easy">🤖 Kolay (250)</option>
+          <option value="medium" selected>🤖 Orta (600)</option>
+          <option value="hard">🤖 Zor (1200)</option>
+        </select>
+        <button class="btn secondary" onclick="playBot()">Botla Oyna</button>
+      </div>
       <button id="btnCancel" class="btn secondary" style="display:none" onclick="cancelMatch()">Eşleşmeyi İptal Et</button>
       <div id="statusBox" class="status-box">Süre seç ve "Oyna — Rakip Bul" butonuna bas.</div>
 
@@ -584,6 +592,24 @@
         const role = myColor === "w" ? "Beyaz (♔)" : myColor === "b" ? "Siyah (♚)" : "İzleyici";
         box.textContent = `${state.time_control} dk • Sen: ${role} • Sıra: ${state.turn === "w" ? state.white : state.black}`;
       }
+    }
+
+    async function playBot() {
+      if (!currentUser) return;
+      const level = document.getElementById("botLevel").value;
+      try {
+        const g = await api("/chess/bot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nick: currentUser.username, level, time_control: selectedTc }),
+        });
+        ticket = null; gameId = g.game_id; myColor = "w"; manualFlip = false;
+        state = g; lastMoveCount = 0;
+        document.getElementById("btnCancel").style.display = "none";
+        document.getElementById("btnResign").style.display = "block";
+        updateStatusText(); renderBoard();
+        toast(`${g.black} ile maç başladı!`);
+      } catch (e) { toast(e.message); }
     }
 
     async function findMatch() {
