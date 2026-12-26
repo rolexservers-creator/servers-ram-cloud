@@ -184,6 +184,33 @@
       padding: 10px 18px; border-radius: 8px; font-size: 0.88rem; font-weight: 600;
       display: none; z-index: 10000;
     }
+    .offer-banner {
+      background: #2b2926; border: 1px solid #f59e0b; border-radius: 8px;
+      padding: 9px 10px; font-size: 0.82rem; display: none; flex-direction: column; gap: 7px;
+    }
+    .chat-box {
+      display: none; flex-direction: column; gap: 6px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+    }
+    .chat-msgs { max-height: 95px; overflow-y: auto; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
+    .chat-input-row { display: flex; gap: 6px; }
+    .chat-input-row input { margin: 0; padding: 6px 8px; font-size: 0.82rem; }
+    .chat-input-row button { width: auto; padding: 6px 10px; font-size: 0.8rem; }
+    #analysisModal {
+      position: fixed; inset: 0; background: rgba(15,14,12,0.88); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; z-index: 6000;
+    }
+    .analysis-card {
+      width: min(92vw, 500px); max-height: 85vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+    .acc-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }
+    .acc-num { font-size: 1.5rem; font-weight: 800; color: var(--green); }
+    .tag-brilliant { color: #22d3ee; font-weight: 700; }
+    .tag-good { color: #81b64c; font-weight: 700; }
+    .tag-inaccuracy { color: #f59e0b; font-weight: 700; }
+    .tag-blunder { color: #ef4444; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -254,9 +281,40 @@
       <button id="btnCancel" class="btn secondary" style="display:none" onclick="cancelMatch()">Eşleşmeyi İptal Et</button>
       <div id="statusBox" class="status-box">Süre seç ve "Oyna — Rakip Bul" butonuna bas.</div>
 
-      <div style="display:flex;gap:8px;">
+      <div id="drawBanner" class="offer-banner">
+        <div><strong>½ Rakip berabere teklif etti!</strong></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn" style="padding:6px;font-size:0.8rem;" onclick="respondDraw(true)">Kabul Et</button>
+          <button class="btn secondary" style="padding:6px;font-size:0.8rem;" onclick="respondDraw(false)">Reddet</button>
+        </div>
+      </div>
+
+      <div id="rematchBanner" class="offer-banner">
+        <div><strong>🔄 Rakip tekrar oynamak istiyor!</strong></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn" style="padding:6px;font-size:0.8rem;" onclick="respondRematch(true)">Kabul Et</button>
+          <button class="btn secondary" style="padding:6px;font-size:0.8rem;" onclick="respondRematch(false)">Reddet</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn secondary" style="flex:1" onclick="toggleFlip()">Tahtayı Çevir</button>
+        <button id="btnDraw" class="btn secondary" style="display:none;flex:1" onclick="offerDraw()">½ Berabere</button>
         <button id="btnResign" class="btn danger" style="display:none;flex:1" onclick="resignGame()">Teslim Ol</button>
+      </div>
+
+      <div id="postGameRow" style="display:none;gap:6px;">
+        <button id="btnRematch" class="btn" style="flex:1;padding:8px;font-size:0.84rem;" onclick="offerRematch()">🔄 Tekrar Oyna</button>
+        <button class="btn secondary" style="flex:1;padding:8px;font-size:0.84rem;" onclick="openAnalysis()">🔍 Oyunu Analiz Et</button>
+      </div>
+
+      <div id="chatBox" class="chat-box">
+        <div style="font-size:0.75rem;font-weight:700;color:var(--muted);">SOHBET</div>
+        <div id="chatMsgs" class="chat-msgs"></div>
+        <div class="chat-input-row">
+          <input id="chatInput" type="text" maxlength="140" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="btn secondary" onclick="sendChat()">Gönder</button>
+        </div>
       </div>
 
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Hamleler</div>
@@ -265,6 +323,16 @@
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Liderlik Tablosu (ELO)</div>
       <div id="lbBox" class="lb-box"></div>
     </aside>
+  </div>
+
+  <div id="analysisModal" onclick="if(event.target===this) this.style.display='none'">
+    <div class="analysis-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:1.1rem;">🔍 Oyun Analizi</strong>
+        <button class="btn secondary" style="width:auto;padding:4px 10px;" onclick="document.getElementById('analysisModal').style.display='none'">Kapat</button>
+      </div>
+      <div id="analysisBody">Yükleniyor...</div>
+    </div>
   </div>
 
   <div id="dragGhost"></div>
@@ -583,13 +651,120 @@
 
     function updateStatusText() {
       const box = document.getElementById("statusBox");
+      const isBot = Boolean(state.bot_level);
+      const isHumanActive = state.status === "active" && !isBot && Boolean(myColor);
+      document.getElementById("btnDraw").style.display = isHumanActive ? "block" : "none";
+      document.getElementById("btnResign").style.display = (state.status === "active" && Boolean(myColor)) ? "block" : "none";
+      document.getElementById("chatBox").style.display = (gameId && !isBot) ? "flex" : "none";
+
+      const postRow = document.getElementById("postGameRow");
       if (state.status === "finished") {
-        box.textContent = `Oyun Bitti! Kazanan: ${state.winner} (+${state.elo_delta || 0} ELO)`;
-        document.getElementById("btnResign").style.display = "none";
+        box.textContent = state.winner === "Berabere"
+          ? "Oyun Berabere Bitti!"
+          : `Oyun Bitti! Kazanan: ${state.winner} (+${state.elo_delta || 0} ELO)`;
+        postRow.style.display = "flex";
+        document.getElementById("btnRematch").style.display = isBot ? "none" : "block";
       } else if (state.status === "active") {
         const role = myColor === "w" ? "Beyaz (♔)" : myColor === "b" ? "Siyah (♚)" : "İzleyici";
         box.textContent = `${state.time_control} dk • Sen: ${role} • Sıra: ${state.turn === "w" ? state.white : state.black}`;
+        postRow.style.display = "none";
       }
+
+      const drawB = document.getElementById("drawBanner");
+      drawB.style.display = (state.status === "active" && state.draw_offer && myColor && state.draw_offer !== myColor) ? "flex" : "none";
+
+      const remB = document.getElementById("rematchBanner");
+      remB.style.display = (state.status === "finished" && state.rematch_offer && myColor && state.rematch_offer !== myColor) ? "flex" : "none";
+
+      if (state.chat) {
+        const cm = document.getElementById("chatMsgs");
+        cm.innerHTML = state.chat.map(m => `<div><strong style="color:var(--green)">${esc(m.sender)}:</strong> ${esc(m.text)}</div>`).join("") || '<span style="color:var(--muted)">Henüz mesaj yok.</span>';
+        cm.scrollTop = cm.scrollHeight;
+      }
+    }
+
+    async function offerDraw() {
+      if (!gameId || !myColor) return;
+      try {
+        state = await api(`/chess/game/${gameId}/draw`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color: myColor }) });
+        toast("Berabere teklifi gönderildi.");
+        updateStatusText();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function respondDraw(accept) {
+      if (!gameId || !myColor) return;
+      try {
+        state = await api(`/chess/game/${gameId}/draw/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color: myColor, accept }) });
+        updateStatusText(); renderBoard();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById("chatInput");
+      const text = inp.value.trim();
+      if (!text || !gameId || !currentUser) return;
+      inp.value = "";
+      try {
+        state = await api(`/chess/game/${gameId}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sender: currentUser.username, text }) });
+        updateStatusText();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function offerRematch() {
+      if (!gameId || !myColor) return;
+      try {
+        state = await api(`/chess/game/${gameId}/rematch`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color: myColor }) });
+        toast("Tekrar oyna isteği gönderildi!");
+        updateStatusText();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function respondRematch(accept) {
+      if (!gameId || !myColor) return;
+      try {
+        const g = await api(`/chess/game/${gameId}/rematch/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color: myColor, accept }) });
+        if (accept && g.rematch_game_id) {
+          gameId = g.rematch_game_id;
+          myColor = myColor === "w" ? "b" : "w";
+          lastMoveCount = 0;
+          toast("Yeni maç başladı!");
+          await pollLoop();
+        } else {
+          state = g; updateStatusText();
+        }
+      } catch (e) { toast(e.message); }
+    }
+
+    async function openAnalysis() {
+      if (!gameId) return;
+      const modal = document.getElementById("analysisModal");
+      const body = document.getElementById("analysisBody");
+      modal.style.display = "flex";
+      body.textContent = "Analiz ediliyor...";
+      try {
+        const a = await api(`/chess/game/${gameId}/analyze`);
+        const sw = a.summary.w, sb = a.summary.b;
+        const rows = a.moves.map(m => `
+          <div style="display:flex;justify-content:space-between;padding:4px 6px;border-bottom:1px solid #302e2b;font-size:0.83rem;">
+            <span>${m.num}. [${m.color === "w" ? "B" : "S"}] <strong>${esc(m.move)}</strong></span>
+            <span class="tag-${m.tag}">${esc(m.label)}</span>
+          </div>`).join("");
+        body.innerHTML = `
+          <div class="acc-grid">
+            <div class="acc-box">
+              <div><strong>${esc(a.white)} (♔)</strong></div>
+              <div class="acc-num">%${a.white_accuracy}</div>
+              <div style="font-size:0.76rem;color:var(--muted);">!! ${sw.brilliant} • ✓ ${sw.good} • ?! ${sw.inaccuracy} • ?? ${sw.blunder}</div>
+            </div>
+            <div class="acc-box">
+              <div><strong>${esc(a.black)} (♚)</strong></div>
+              <div class="acc-num">%${a.black_accuracy}</div>
+              <div style="font-size:0.76rem;color:var(--muted);">!! ${sb.brilliant} • ✓ ${sb.good} • ?! ${sb.inaccuracy} • ?? ${sb.blunder}</div>
+            </div>
+          </div>
+          <div style="max-height:300px;overflow-y:auto;background:var(--panel-2);border-radius:8px;padding:6px;">${rows || "Hamle yok."}</div>`;
+      } catch (e) { body.textContent = "Analiz hatası: " + e.message; }
     }
 
     let selectedBot = "medium";
@@ -673,18 +848,28 @@
         }
         if (gameId && !dragging) {
           const g = await api(`/chess/game/${gameId}`);
-          const changed = g.moves.length !== lastMoveCount || g.status !== state.status;
-          const hadNewMove = g.moves.length > lastMoveCount && g.last_move;
-          state = g;
-          if (changed) {
-            lastMoveCount = g.moves.length;
-            updateStatusText(); renderBoard();
-            if (hadNewMove) {
-              const lm = g.last_move;
-              animatePieceGlide(g.board[lm.tr][lm.tc], lm.fr, lm.fc, lm.tr, lm.tc, null);
-            }
+          if (g.rematch_game_id && g.rematch_game_id !== gameId && myColor) {
+            gameId = g.rematch_game_id;
+            myColor = myColor === "w" ? "b" : "w";
+            lastMoveCount = 0;
+            toast("Rakip tekrar oynamayı kabul etti! Yeni maç başladı.");
+            const ng = await api(`/chess/game/${gameId}`);
+            state = ng; updateStatusText(); renderBoard();
           } else {
-            renderBarsAndMoves();
+            const changed = g.moves.length !== lastMoveCount || g.status !== state.status;
+            const hadNewMove = g.moves.length > lastMoveCount && g.last_move;
+            state = g;
+            updateStatusText();
+            if (changed) {
+              lastMoveCount = g.moves.length;
+              renderBoard();
+              if (hadNewMove) {
+                const lm = g.last_move;
+                animatePieceGlide(g.board[lm.tr][lm.tc], lm.fr, lm.fc, lm.tr, lm.tc, null);
+              }
+            } else {
+              renderBarsAndMoves();
+            }
           }
         }
         try {

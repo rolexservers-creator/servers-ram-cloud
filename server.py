@@ -214,25 +214,33 @@ class AccountStore:
 
             k = 32
             exp_w = 1.0 / (1.0 + 10.0 ** ((b_elo - w_elo) / 400.0))
-            score_w = 1.0 if winner == white else 0.0
-            delta = round(k * (score_w - exp_w))
-            if score_w == 1.0 and delta < 1:
-                delta = 1
-            if score_w == 0.0 and delta > -1:
-                delta = -1
+            if winner == "Berabere":
+                score_w = 0.5
+                delta = round(k * (score_w - exp_w))
+            else:
+                score_w = 1.0 if winner == white else 0.0
+                delta = round(k * (score_w - exp_w))
+                if score_w == 1.0 and delta < 1:
+                    delta = 1
+                if score_w == 0.0 and delta > -1:
+                    delta = -1
 
             new_w_elo = max(0, w_elo + delta)
             new_b_elo = max(0, b_elo - delta)
 
             if w_user:
                 w_user["elo"] = new_w_elo
-                if winner == white:
+                if winner == "Berabere":
+                    w_user["draws"] = w_user.get("draws", 0) + 1
+                elif winner == white:
                     w_user["wins"] += 1
                 else:
                     w_user["losses"] += 1
             if b_user:
                 b_user["elo"] = new_b_elo
-                if winner == black:
+                if winner == "Berabere":
+                    b_user["draws"] = b_user.get("draws", 0) + 1
+                elif winner == black:
                     b_user["wins"] += 1
                 else:
                     b_user["losses"] += 1
@@ -375,6 +383,10 @@ class ChessManager:
             "turn": "w",
             "board": [row[:] for row in self.INITIAL_BOARD],
             "moves": [],
+            "chat": [],
+            "draw_offer": None,       # 'w' or 'b'
+            "rematch_offer": None,    # 'w' or 'b'
+            "rematch_game_id": None,
             "last_move": None,
             "status": "active",
             "winner": None,
@@ -619,8 +631,17 @@ class ChessManager:
 
             cols = "abcdefgh"
             notation = f"{cols[fc]}{8-fr}->{cols[tc]}{8-tr}"
-            g["moves"].append({"color": color, "move": notation, "piece": piece})
+            cap_val = self.PIECE_VAL.get(target.lower(), 0) if target else 0
+            center_bonus = 2 if (2 <= tr <= 5 and 2 <= tc <= 5) else 0
+            g["moves"].append({
+                "color": color,
+                "move": notation,
+                "piece": piece,
+                "captured": target,
+                "score": cap_val + center_bonus,
+            })
             g["last_move"] = {"fr": fr, "fc": fc, "tr": tr, "tc": tc}
+            g["draw_offer"] = None
             g["updated_at"] = time.time()
 
             if target.lower() == "k":
@@ -642,6 +663,102 @@ class ChessManager:
             winner = g["black"] if color == "w" else g["white"]
             self._finish_game_locked(g, winner, "teslim")
             return True, dict(g)
+
+    def offer_draw(self, gid: str, color: str) -> tuple[bool, str, Optional[dict]]:
+        with self._lock:
+            g = self._games.get(gid)
+            if not g or g["status"] != "active" or g.get("bot_level"):
+                return False, "Berabere teklifi yapilamaz", None
+            g["draw_offer"] = color
+            g["updated_at"] = time.time()
+            return True, "ok", dict(g)
+
+    def respond_draw(self, gid: str, color: str, accept: bool) -> tuple[bool, Optional[dict]]:
+        with self._lock:
+            g = self._games.get(gid)
+            if not g or g["status"] != "active" or not g.get("draw_offer") or g["draw_offer"] == color:
+                return False, None
+            g["draw_offer"] = None
+            if accept:
+                self._finish_game_locked(g, "Berabere", "berabere")
+            g["updated_at"] = time.time()
+            return True, dict(g)
+
+    def add_chat(self, gid: str, sender: str, text: str) -> tuple[bool, Optional[dict]]:
+        text = text.strip()[:160]
+        if not text:
+            return False, None
+        with self._lock:
+            g = self._games.get(gid)
+            if not g or g.get("bot_level"):
+                return False, None
+            g["chat"].append({"sender": sender[:20], "text": text, "time": time.strftime("%H:%M")})
+            if len(g["chat"]) > 60:
+                g["chat"] = g["chat"][-60:]
+            return True, dict(g)
+
+    def offer_rematch(self, gid: str, color: str) -> tuple[bool, Optional[dict]]:
+        with self._lock:
+            g = self._games.get(gid)
+            if not g or g["status"] != "finished" or g.get("bot_level"):
+                return False, None
+            g["rematch_offer"] = color
+            g["updated_at"] = time.time()
+            return True, dict(g)
+
+    def respond_rematch(self, gid: str, color: str, accept: bool) -> tuple[bool, Optional[dict]]:
+        with self._lock:
+            g = self._games.get(gid)
+            if not g or g["status"] != "finished" or not g.get("rematch_offer") or g["rematch_offer"] == color:
+                return False, None
+            g["rematch_offer"] = None
+            if accept:
+                # Swap colors for rematch
+                new_g = self._new_game(g["black"], g["white"], g["time_control"])
+                g["rematch_game_id"] = new_g["game_id"]
+            g["updated_at"] = time.time()
+            return True, dict(g)
+
+    def analyze_game(self, gid: str) -> Optional[dict]:
+        with self._lock:
+            g = self._games.get(gid)
+            if not g:
+                return None
+            annotated = []
+            counts = {
+                "w": {"brilliant": 0, "good": 0, "inaccuracy": 0, "blunder": 0, "score_sum": 0, "n": 0},
+                "b": {"brilliant": 0, "good": 0, "inaccuracy": 0, "blunder": 0, "score_sum": 0, "n": 0},
+            }
+            moves = g["moves"]
+            for idx, m in enumerate(moves):
+                c = m["color"]
+                sc = m.get("score", 0)
+                next_cap = moves[idx + 1].get("score", 0) if idx + 1 < len(moves) else 0
+                net = sc - next_cap
+                if sc >= 30 and net >= 0:
+                    label, tag, acc = "Çok İyi Hamle", "brilliant", 100
+                elif net <= -30:
+                    label, tag, acc = "Büyük Hata", "blunder", 20
+                elif net <= -10:
+                    label, tag, acc = "Hata", "inaccuracy", 55
+                else:
+                    label, tag, acc = "İyi Hamle", "good", 88
+                counts[c][tag] += 1
+                counts[c]["score_sum"] += acc
+                counts[c]["n"] += 1
+                annotated.append({"num": idx + 1, "color": c, "move": m["move"], "label": label, "tag": tag})
+
+            w_acc = round(counts["w"]["score_sum"] / counts["w"]["n"]) if counts["w"]["n"] else 100
+            b_acc = round(counts["b"]["score_sum"] / counts["b"]["n"]) if counts["b"]["n"] else 100
+            return {
+                "game_id": gid,
+                "white": g["white"],
+                "black": g["black"],
+                "white_accuracy": w_acc,
+                "black_accuracy": b_acc,
+                "summary": counts,
+                "moves": annotated,
+            }
 
 
 class RamCloudServer(ThreadingHTTPServer):
@@ -774,6 +891,15 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, self.server.chess.poll_ticket(ticket))
             return
 
+        if path.startswith("/chess/game/") and path.endswith("/analyze"):
+            gid = path[len("/chess/game/"):-len("/analyze")].strip("/")
+            res = self.server.chess.analyze_game(gid)
+            if not res:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Oyun bulunamadi"})
+                return
+            self._send_json(HTTPStatus.OK, res)
+            return
+
         if path.startswith("/chess/game/"):
             gid = path[len("/chess/game/"):].strip("/")
             game = self.server.chess.get_game(gid)
@@ -884,6 +1010,51 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             ok, game = self.server.chess.resign(gid, str(body.get("color", "")))
             if not ok:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Oyun aktif degil"})
+                return
+            self._send_json(HTTPStatus.OK, game)
+            return
+
+        if path.startswith("/chess/game/") and path.endswith("/draw"):
+            gid = path[len("/chess/game/"):-len("/draw")].strip("/")
+            ok, msg, game = self.server.chess.offer_draw(gid, str(body.get("color", "")))
+            if not ok:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": msg})
+                return
+            self._send_json(HTTPStatus.OK, game)
+            return
+
+        if path.startswith("/chess/game/") and path.endswith("/draw/respond"):
+            gid = path[len("/chess/game/"):-len("/draw/respond")].strip("/")
+            ok, game = self.server.chess.respond_draw(gid, str(body.get("color", "")), bool(body.get("accept", False)))
+            if not ok:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Gecersiz berabere yaniti"})
+                return
+            self._send_json(HTTPStatus.OK, game)
+            return
+
+        if path.startswith("/chess/game/") and path.endswith("/chat"):
+            gid = path[len("/chess/game/"):-len("/chat")].strip("/")
+            ok, game = self.server.chess.add_chat(gid, str(body.get("sender", "Oyuncu")), str(body.get("text", "")))
+            if not ok:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Mesaj gonderilemedi"})
+                return
+            self._send_json(HTTPStatus.OK, game)
+            return
+
+        if path.startswith("/chess/game/") and path.endswith("/rematch"):
+            gid = path[len("/chess/game/"):-len("/rematch")].strip("/")
+            ok, game = self.server.chess.offer_rematch(gid, str(body.get("color", "")))
+            if not ok:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Tekrar oyna teklifi gonderilemedi"})
+                return
+            self._send_json(HTTPStatus.OK, game)
+            return
+
+        if path.startswith("/chess/game/") and path.endswith("/rematch/respond"):
+            gid = path[len("/chess/game/"):-len("/rematch/respond")].strip("/")
+            ok, game = self.server.chess.respond_rematch(gid, str(body.get("color", "")), bool(body.get("accept", False)))
+            if not ok:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Gecersiz tekrar oyna yaniti"})
                 return
             self._send_json(HTTPStatus.OK, game)
             return
