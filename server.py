@@ -703,12 +703,16 @@ class ChessManager:
                 score += v if p.isupper() else -v
         return round(score, 1)
 
-    def make_move(self, gid: str, color: str, fr: int, fc: int, tr: int, tc: int, promo: str = "q") -> tuple[bool, str, Optional[dict]]:
+    def make_move(self, gid: str, color: str, fr: int, fc: int, tr: int, tc: int, promo: str = "q", is_premove: bool = False) -> tuple[bool, str, Optional[dict]]:
         with self._lock:
             g = self._games.get(gid)
             if not g:
                 return False, "Oyun bulunamadi", None
-            self._tick_clock_locked(g)
+            # Chess.com style premove: zero clock loss for instant premove execution
+            if not is_premove:
+                self._tick_clock_locked(g)
+            else:
+                g["last_tick"] = time.time()
             if g["status"] != "active":
                 return False, "Oyun bitti", dict(g)
             if g["turn"] != color:
@@ -1233,6 +1237,7 @@ class RamCloudHandler(BaseHTTPRequestHandler):
                     int(body["tr"]),
                     int(body["tc"]),
                     str(body.get("promo", "q")),
+                    bool(body.get("is_premove", False)),
                 )
             except (KeyError, ValueError, TypeError):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Eksik hamle verisi"})
