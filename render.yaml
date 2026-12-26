@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: servers
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: "python server.py --direct"
+    envVars:
+      - key: RAMCLOUD_API_KEY
+        value: ramcloud_OTnWAwqdySZfCbhQ1lOi1ljYoG1tv3QC
+      - key: PYTHON_VERSION
+        value: 3.12.6

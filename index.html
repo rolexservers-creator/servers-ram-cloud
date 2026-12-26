@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>servers.ll.app — Public RAM Cloud</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #131a2a;
+      --panel-2: #1a2338;
+      --border: #26324d;
+      --text: #e6edf7;
+      --muted: #8ea0c2;
+      --accent: #4f8cff;
+      --accent-2: #22d3ee;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #162242 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: rgba(19, 26, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.3px;
+    }
+    .dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 12px var(--ok);
+    }
+    .dot.offline { background: var(--danger); box-shadow: 0 0 12px var(--danger); }
+    .key-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input, textarea, select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.98); }
+    button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    button.danger { background: var(--danger); }
+    .layout {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      flex: 1;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+      gap: 20px;
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .nav-btn {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-btn:hover { background: var(--panel); color: var(--text); }
+    .nav-btn.active {
+      background: linear-gradient(135deg, rgba(79,140,255,0.2), rgba(34,211,238,0.12));
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    main { min-width: 0; }
+    .section { display: none; animation: fadeIn 0.2s ease; }
+    .section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .card h2 { font-size: 1.15rem; margin-bottom: 6px; }
+    .card p.sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.82rem; margin-bottom: 6px; }
+    .stat-val { font-size: 1.45rem; font-weight: 700; color: var(--accent-2); }
+    .progress {
+      height: 12px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.3s ease;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .row > * { flex: 1; min-width: 140px; }
+    .row > button { flex: 0 0 auto; }
+    textarea { width: 100%; min-height: 110px; resize: vertical; margin-bottom: 12px; }
+    .item-list { display: flex; flex-direction: column; gap: 10px; }
+    .item-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .item-meta { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 14px;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent-2); background: rgba(34,211,238,0.06); color: var(--text); }
+    .feed-msg {
+      background: var(--panel-2);
+      border-left: 3px solid var(--accent-2);
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .feed-head { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+    pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      color: #a5f3fc;
+    }
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--panel-2);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 12px 18px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      display: none;
+      z-index: 50;
+    }
+    .chess-wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+    .chess-board {
+      display: grid;
+      grid-template-columns: repeat(8, 54px);
+      grid-template-rows: repeat(8, 54px);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      user-select: none;
+    }
+    @media (max-width: 520px) {
+      .chess-board { grid-template-columns: repeat(8, 40px); grid-template-rows: repeat(8, 40px); }
+    }
+    .sq {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px; cursor: pointer; transition: filter 0.1s;
+    }
+    .sq.light { background: #cbd5e1; color: #0f172a; }
+    .sq.dark { background: #475569; color: #f8fafc; }
+    .sq.sel { outline: 3px solid #f59e0b; outline-offset: -3px; background: #fde68a !important; color: #0f172a !important; }
+    .sq.last { box-shadow: inset 0 0 0 3px #22d3ee; }
+    .chess-side { flex: 1; min-width: 220px; }
+    .move-log {
+      max-height: 220px; overflow-y: auto;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; font-size: 0.85rem; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="statusDot" class="dot"></span>
+      <span>servers.ll.app</span>
+    </div>
+    <div class="key-bar">
+      <input id="apiKeyInput" type="password" placeholder="API Key" style="width: 280px;" />
+      <button class="secondary" onclick="toggleKeyVis()">Göster</button>
+      <button onclick="saveKeyAndRefresh()">Bağlan</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav>
+      <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard', this)">📊 Genel Bakış</button>
+      <button class="nav-btn" data-tab="chess" onclick="switchTab('chess', this)">♟️ Satranç (Online)</button>
+      <button class="nav-btn" data-tab="notes" onclick="switchTab('notes', this)">📝 Notlar & Metin</button>
+      <button class="nav-btn" data-tab="files" onclick="switchTab('files', this)">📁 Dosya Bulutu</button>
+      <button class="nav-btn" data-tab="board" onclick="switchTab('board', this)">💬 Canlı Pano</button>
+      <button class="nav-btn" data-tab="api" onclick="switchTab('api', this)">⚙️ API & Ham Veriler</button>
+    </nav>
+
+    <main>
+      <!-- 1. DASHBOARD -->
+      <section id="tab-dashboard" class="section active">
+        <div class="card">
+          <h2>Canlı RAM Durumu</h2>
+          <p class="sub">Bu site doğrudan bilgisayarının RAM'i üzerinde çalışır. CMD kapandığında tüm veriler silinir.</p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">Kullanılan RAM</div>
+              <div class="stat-val" id="statUsed">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">RAM Limiti</div>
+              <div class="stat-val" id="statMax">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Toplam Kayıt</div>
+              <div class="stat-val" id="statItems">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Çalışma Süresi</div>
+              <div class="stat-val" id="statUptime">-</div>
+            </div>
+          </div>
+          <div class="progress"><div class="progress-bar" id="ramBar"></div></div>
+        </div>
+
+        <div class="card">
+          <h2>Public Link Paylaşımı</h2>
+          <p class="sub">Bu adresi kime gönderirsen o kişi doğrudan bu siteye bağlanabilir.</p>
+          <div class="row">
+            <input id="publicUrlBox" type="text" readonly />
+            <button onclick="copyPublicUrl()">Linki Kopyala</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CHESS -->
+      <section id="tab-chess" class="section">
+        <div class="card">
+          <h2>Online Satranç — Rakip Eşleşme</h2>
+          <p class="sub">Adını yazıp "Rakip Bul"a bas; sitedeki başka biri de bastığında otomatik eşleşirsiniz.</p>
+          <div class="row">
+            <input id="chessNick" type="text" placeholder="Oyuncu adın" value="Oyuncu1" style="max-width: 220px;" />
+            <button id="btnFindMatch" onclick="findChessMatch()">Rakip Bul (Eşleş)</button>
+            <button id="btnCancelMatch" class="secondary" style="display:none" onclick="cancelChessMatch()">İptal Et</button>
+            <button id="btnResign" class="danger" style="display:none" onclick="resignChess()">Teslim Ol</button>
+          </div>
+          <div id="chessStatus" style="color:var(--accent-2); font-weight:600; margin-bottom:12px;">Hazır — rakip aramak için butona bas.</div>
+          <div class="chess-wrap">
+            <div id="chessBoard" class="chess-board"></div>
+            <div class="chess-side">
+              <div style="margin-bottom:8px; font-weight:600;">Hamle Geçmişi</div>
+              <div id="chessMoves" class="move-log">Henüz hamle yok.</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Aktif / Son Maçlar (İzle)</h2>
+          <div id="chessGamesList" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- 2. NOTES -->
+      <section id="tab-notes" class="section">
+        <div class="card">
+          <h2>Yeni Not / Kod Parçası Ekle</h2>
+          <p class="sub">RAM'e anlık not veya kod kaydet. İstersen otomatik silinme süresi (TTL) ver.</p>
+          <div class="row">
+            <input id="noteTitle" type="text" placeholder="Not adı (örn: duyuru, kod1)" />
+            <input id="noteTtl" type="number" placeholder="TTL saniye (opsiyonel)" min="1" />
+            <button onclick="saveNote()">RAM'e Kaydet</button>
+          </div>
+          <textarea id="noteBody" placeholder="Metni buraya yaz..."></textarea>
+        </div>
+        <div class="card">
+          <h2>Kayıtlı Notlar</h2>
+          <div id="notesList" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- 3. FILES -->
+      <section id="tab-files" class="section">
+        <div class="card">
+          <h2>Dosya Yükle (RAM Bulut)</h2>
+          <p class="sub">Resim, arşiv veya herhangi bir dosyayı doğrudan RAM'e yükle ve herkese indirilebilir yap.</p>
+          <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
+            Dosyayı buraya sürükle veya seçmek için tıkla
+            <input id="fileInput" type="file" style="display:none" onchange="uploadFile(this.files[0])" />
+          </div>
+        </div>
+        <div class="card">
+          <h2>RAM'deki Dosyalar</h2>
+          <div id="filesList" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- 4. LIVE BOARD -->
+      <section id="tab-board" class="section">
+        <div class="card">
+          <h2>Canlı Ortak Pano</h2>
+          <p class="sub">Sitedeki herkesin görebileceği anlık mesaj duvarı (RAM'de tutulur).</p>
+          <div class="row">
+            <input id="boardNick" type="text" placeholder="Takma adın" value="Misafir" style="max-width: 180px;" />
+            <input id="boardMsg" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter') postBoard()" />
+            <button onclick="postBoard()">Gönder</button>
+          </div>
+          <div id="boardFeed" style="margin-top: 14px;"></div>
+        </div>
+      </section>
+
+      <!-- 5. API EXPLORER -->
+      <section id="tab-api" class="section">
+        <div class="card">
+          <h2>Tüm RAM Kayıtları & Yönetim</h2>
+          <p class="sub">RAM'deki tüm ham anahtarları gör veya tek tıkla tamamını temizle.</p>
+          <div class="row" style="margin-bottom: 14px;">
+            <button class="secondary" onclick="refreshAll()">Yenile</button>
+            <button class="danger" onclick="clearAllRam()">Tüm RAM'i Temizle</button>
+          </div>
+          <div id="rawList" class="item-list"></div>
+        </div>
+        <div class="card">
+          <h2>cURL Örneği</h2>
+          <pre id="curlExample"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const DEFAULT_KEY = "ramcloud_OTnWAwqdySZfCbhQ1lOi1ljYoG1tv3QC";
+    const keyInput = document.getElementById("apiKeyInput");
+    keyInput.value = localStorage.getItem("ramcloud_key") || DEFAULT_KEY;
+    document.getElementById("publicUrlBox").value = window.location.origin;
+
+    function getKey() { return keyInput.value.trim(); }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.style.display = "none", 2600);
+    }
+
+    function toggleKeyVis() {
+      keyInput.type = keyInput.type === "password" ? "text" : "password";
+    }
+
+    function saveKeyAndRefresh() {
+      localStorage.setItem("ramcloud_key", getKey());
+      toast("API Key kaydedildi, bağlanılıyor...");
+      refreshAll();
+    }
+
+    function copyPublicUrl() {
+      navigator.clipboard.writeText(window.location.origin);
+      toast("Public link kopyalandı!");
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      btn.classList.add("active");
+      refreshAll();
+    }
+
+    async function apiFetch(path, opts = {}) {
+      const headers = Object.assign({ "X-API-Key": getKey() }, opts.headers || {});
+      const res = await fetch(path, Object.assign({}, opts, { headers }));
+      if (!res.ok) {
+        let errText = res.statusText;
+        try { const j = await res.json(); errText = j.error || errText; } catch {}
+        throw new Error(`${res.status}: ${errText}`);
+      }
+      return res;
+    }
+
+    function fmtBytes(b) {
+      if (b < 1024) return b + " B";
+      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+      return (b / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    async function refreshAll() {
+      const dot = document.getElementById("statusDot");
+      const base = window.location.origin;
+      document.getElementById("curlExample").textContent =
+        `curl -X PUT "${base}/items/test" -H "X-API-Key: ${getKey()}" -d "merhaba"\n` +
+        `curl "${base}/items/test" -H "X-API-Key: ${getKey()}"\n` +
+        `curl "${base}/stats" -H "X-API-Key: ${getKey()}"`;
+
+      try {
+        const res = await apiFetch("/items");
+        const data = await res.json();
+        dot.classList.remove("offline");
+
+        const st = data.stats;
+        document.getElementById("statUsed").textContent = `${st.used_mb} MB`;
+        document.getElementById("statMax").textContent = `${st.max_mb} MB`;
+        document.getElementById("statItems").textContent = st.items;
+        document.getElementById("statUptime").textContent = `${Math.floor(st.uptime_seconds)} sn`;
+        const pct = st.max_bytes > 0 ? Math.min(100, (st.used_bytes / st.max_bytes) * 100) : 0;
+        document.getElementById("ramBar").style.width = pct.toFixed(1) + "%";
+
+        renderItems(data.items || []);
+        await renderBoard();
+      } catch (e) {
+        dot.classList.add("offline");
+        toast("Bağlantı/Key hatası: " + e.message);
+      }
+    }
+
+    function renderItems(items) {
+      const notesEl = document.getElementById("notesList");
+      const filesEl = document.getElementById("filesList");
+      const rawEl = document.getElementById("rawList");
+      notesEl.innerHTML = "";
+      filesEl.innerHTML = "";
+      rawEl.innerHTML = "";
+
+      const notes = items.filter(i => i.key.startsWith("note:"));
+      const files = items.filter(i => i.key.startsWith("file:"));
+
+      if (!notes.length) notesEl.innerHTML = '<div style="color:var(--muted)">Henüz not yok.</div>';
+      notes.forEach(item => {
+        const name = item.key.slice(5);
+        const div = document.createElement("div");
+        div.className = "item-card";
+        div.innerHTML = `
+          <div>
+            <strong>${escapeHtml(name)}</strong>
+            <div class="item-meta">${fmtBytes(item.size_bytes)}${item.expires_in ? ` • ${item.expires_in}s kaldı` : ""}</div>
+          </div>
+          <div class="item-actions">
+            <button class="secondary" onclick="viewNote('${encodeURIComponent(item.key)}')">Oku</button>
+            <button class="danger" onclick="deleteItem('${encodeURIComponent(item.key)}')">Sil</button>
+          </div>`;
+        notesEl.appendChild(div);
+      });
+
+      if (!files.length) filesEl.innerHTML = '<div style="color:var(--muted)">Henüz dosya yüklenmedi.</div>';
+      files.forEach(item => {
+        const name = item.key.slice(5);
+        const dlUrl = `/items/${encodeURIComponent(item.key)}?key=${encodeURIComponent(getKey())}`;
+        const div = document.createElement("div");
+        div.className = "item-card";
+        div.innerHTML = `
+          <div>
+            <strong>${escapeHtml(name)}</strong>
+            <div class="item-meta">${fmtBytes(item.size_bytes)} • ${escapeHtml(item.content_type)}</div>
+          </div>
+          <div class="item-actions">
+            <a href="${dlUrl}" download="${escapeHtml(name)}"><button class="secondary">İndir</button></a>
+            <button class="danger" onclick="deleteItem('${encodeURIComponent(item.key)}')">Sil</button>
+          </div>`;
+        filesEl.appendChild(div);
+      });
+
+      if (!items.length) rawEl.innerHTML = '<div style="color:var(--muted)">RAM şu an boş.</div>';
+      items.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "item-card";
+        div.innerHTML = `
+          <div>
+            <code>${escapeHtml(item.key)}</code>
+            <div class="item-meta">${fmtBytes(item.size_bytes)} • ${escapeHtml(item.content_type)}</div>
+          </div>
+          <div class="item-actions">
+            <button class="danger" onclick="deleteItem('${encodeURIComponent(item.key)}')">Sil</button>
+          </div>`;
+        rawEl.appendChild(div);
+      });
+    }
+
+    async function saveNote() {
+      const title = document.getElementById("noteTitle").value.trim();
+      const body = document.getElementById("noteBody").value;
+      const ttl = document.getElementById("noteTtl").value.trim();
+      if (!title) return toast("Not adı gir.");
+      const q = ttl ? `?ttl=${encodeURIComponent(ttl)}` : "";
+      try {
+        await apiFetch(`/items/${encodeURIComponent("note:" + title)}${q}`, {
+          method: "PUT",
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+          body,
+        });
+        document.getElementById("noteTitle").value = "";
+        document.getElementById("noteBody").value = "";
+        toast("Not RAM'e kaydedildi!");
+        refreshAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function viewNote(encKey) {
+      try {
+        const res = await apiFetch(`/items/${encKey}`);
+        const text = await res.text();
+        document.getElementById("noteTitle").value = decodeURIComponent(encKey).slice(5);
+        document.getElementById("noteBody").value = text;
+        toast("Not editöre yüklendi.");
+      } catch (e) { toast(e.message); }
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      try {
+        toast(`Yükleniyor: ${file.name}...`);
+        await apiFetch(`/items/${encodeURIComponent("file:" + file.name)}`, {
+          method: "PUT",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        toast("Dosya RAM'e yüklendi!");
+        refreshAll();
+      } catch (e) { toast("Yükleme hatası: " + e.message); }
+    }
+
+    const dz = document.getElementById("dropzone");
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+    dz.addEventListener("drop", e => {
+      e.preventDefault(); dz.classList.remove("drag");
+      if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+    });
+
+    async function renderBoard() {
+      const feed = document.getElementById("boardFeed");
+      try {
+        const res = await apiFetch("/items/system%3Aboard");
+        const msgs = await res.json();
+        feed.innerHTML = msgs.slice().reverse().map(m => `
+          <div class="feed-msg">
+            <div class="feed-head"><strong>${escapeHtml(m.nick)}</strong><span>${escapeHtml(m.time)}</span></div>
+            <div>${escapeHtml(m.text)}</div>
+          </div>`).join("") || '<div style="color:var(--muted)">Henüz mesaj yok.</div>';
+      } catch {
+        feed.innerHTML = '<div style="color:var(--muted)">Henüz mesaj yok. İlk mesajı sen yaz!</div>';
+      }
+    }
+
+    async function postBoard() {
+      const nick = document.getElementById("boardNick").value.trim() || "Misafir";
+      const text = document.getElementById("boardMsg").value.trim();
+      if (!text) return;
+      let msgs = [];
+      try {
+        const res = await apiFetch("/items/system%3Aboard");
+        msgs = await res.json();
+      } catch {}
+      msgs.push({ nick, text, time: new Date().toLocaleTimeString("tr-TR") });
+      if (msgs.length > 50) msgs = msgs.slice(-50);
+      try {
+        await apiFetch("/items/system%3Aboard", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(msgs),
+        });
+        document.getElementById("boardMsg").value = "";
+        renderBoard();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function deleteItem(encKey) {
+      try {
+        await apiFetch(`/items/${encKey}`, { method: "DELETE" });
+        toast("Silindi.");
+        refreshAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function clearAllRam() {
+      if (!confirm("RAM'deki tüm veriler silinsin mi?")) return;
+      try {
+        await apiFetch("/items", { method: "DELETE" });
+        toast("Tüm RAM temizlendi.");
+        refreshAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    // --- ONLINE CHESS ---
+    const PIECE_MAP = {
+      K:"♔", Q:"♕", R:"♖", B:"♗", N:"♘", P:"♙",
+      k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟"
+    };
+    let chessTicket = null;
+    let chessGameId = null;
+    let chessColor = null; // 'w', 'b', or null (spectator)
+    let chessSelected = null;
+    let chessState = null;
+
+    async function findChessMatch() {
+      const nick = document.getElementById("chessNick").value.trim() || "Oyuncu";
+      try {
+        const res = await apiFetch("/chess/matchmake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nick }),
+        });
+        const data = await res.json();
+        if (data.status === "matched") {
+          chessTicket = null;
+          chessGameId = data.game_id;
+          chessColor = data.color;
+          document.getElementById("btnCancelMatch").style.display = "none";
+          document.getElementById("btnResign").style.display = "inline-block";
+          toast(`Eşleşildi! Rakip: ${data.opponent}`);
+          await pollChess();
+        } else {
+          chessTicket = data.ticket;
+          chessGameId = null;
+          chessColor = null;
+          document.getElementById("btnCancelMatch").style.display = "inline-block";
+          document.getElementById("chessStatus").textContent = "Rakip aranıyor... (başka bir sekme/kişi 'Rakip Bul'a basınca başlar)";
+        }
+      } catch (e) { toast("Satranç hatası: " + e.message); }
+    }
+
+    async function cancelChessMatch() {
+      if (!chessTicket) return;
+      try {
+        await apiFetch("/chess/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ticket: chessTicket }),
+        });
+      } catch {}
+      chessTicket = null;
+      document.getElementById("btnCancelMatch").style.display = "none";
+      document.getElementById("chessStatus").textContent = "Eşleşme iptal edildi.";
+    }
+
+    async function resignChess() {
+      if (!chessGameId || !chessColor) return;
+      try {
+        const res = await apiFetch(`/chess/game/${chessGameId}/resign`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ color: chessColor }),
+        });
+        chessState = await res.json();
+        renderChessBoard();
+      } catch (e) { toast(e.message); }
+    }
+
+    function spectateGame(gid) {
+      chessTicket = null;
+      chessGameId = gid;
+      chessColor = null;
+      document.getElementById("btnResign").style.display = "none";
+      pollChess();
+    }
+
+    async function pollChess() {
+      try {
+        if (chessTicket) {
+          const res = await apiFetch(`/chess/matchmake?ticket=${encodeURIComponent(chessTicket)}`);
+          const data = await res.json();
+          if (data.status === "matched") {
+            chessTicket = null;
+            chessGameId = data.game_id;
+            chessColor = data.color;
+            document.getElementById("btnCancelMatch").style.display = "none";
+            document.getElementById("btnResign").style.display = "inline-block";
+            toast(`Eşleşildi! Rakip: ${data.opponent}`);
+          }
+        }
+        if (chessGameId) {
+          const res = await apiFetch(`/chess/game/${chessGameId}`);
+          chessState = await res.json();
+          renderChessBoard();
+        }
+        const gres = await apiFetch("/chess/games");
+        const gdata = await gres.json();
+        const listEl = document.getElementById("chessGamesList");
+        const games = gdata.games || [];
+        listEl.innerHTML = games.length ? "" : '<div style="color:var(--muted)">Henüz aktif maç yok.</div>';
+        games.slice().reverse().forEach(g => {
+          const div = document.createElement("div");
+          div.className = "item-card";
+          const st = g.status === "finished" ? `Bitti (Kazanan: ${g.winner})` : `Aktif (Sıra: ${g.turn === "w" ? "Beyaz" : "Siyah"})`;
+          div.innerHTML = `
+            <div>
+              <strong>${escapeHtml(g.white)} (♔) vs ${escapeHtml(g.black)} (♚)</strong>
+              <div class="item-meta">Maç #${g.game_id} • ${escapeHtml(st)} • ${g.move_count} hamle</div>
+            </div>
+            <div class="item-actions">
+              <button class="secondary" onclick="spectateGame('${g.game_id}')">İzle</button>
+            </div>`;
+          listEl.appendChild(div);
+        });
+      } catch {}
+    }
+
+    function renderChessBoard() {
+      const boardEl = document.getElementById("chessBoard");
+      const statusEl = document.getElementById("chessStatus");
+      const movesEl = document.getElementById("chessMoves");
+      if (!chessState) return;
+
+      const g = chessState;
+      const roleText = chessColor === "w" ? "Beyaz (♔)" : chessColor === "b" ? "Siyah (♚)" : "İzleyici";
+      if (g.status === "finished") {
+        statusEl.textContent = `Oyun Bitti! Kazanan: ${g.winner} (${g.white} vs ${g.black})`;
+        document.getElementById("btnResign").style.display = "none";
+      } else {
+        const turnName = g.turn === "w" ? `Beyaz (${g.white})` : `Siyah (${g.black})`;
+        statusEl.textContent = `Maç #${g.game_id} • Sen: ${roleText} • Sıra: ${turnName}`;
+      }
+
+      boardEl.innerHTML = "";
+      const flip = chessColor === "b";
+      for (let i = 0; i < 8; i++) {
+        for (let j = 0; j < 8; j++) {
+          const r = flip ? 7 - i : i;
+          const c = flip ? 7 - j : j;
+          const sq = document.createElement("div");
+          const isLight = (r + c) % 2 === 0;
+          sq.className = "sq " + (isLight ? "light" : "dark");
+          if (chessSelected && chessSelected.r === r && chessSelected.c === c) sq.classList.add("sel");
+          if (g.last_move && ((g.last_move.fr === r && g.last_move.fc === c) || (g.last_move.tr === r && g.last_move.tc === c))) {
+            sq.classList.add("last");
+          }
+          const piece = g.board[r][c];
+          sq.textContent = PIECE_MAP[piece] || "";
+          sq.onclick = () => onSquareClick(r, c);
+          boardEl.appendChild(sq);
+        }
+      }
+
+      movesEl.innerHTML = g.moves.length
+        ? g.moves.map((m, idx) => `${idx + 1}. [${m.color === "w" ? "B" : "S"}] ${escapeHtml(m.move)}`).join("<br>")
+        : "Henüz hamle yok.";
+    }
+
+    async function onSquareClick(r, c) {
+      if (!chessState || chessState.status !== "active" || !chessColor) return;
+      if (chessState.turn !== chessColor) return toast("Sıra rakipte!");
+      const piece = chessState.board[r][c];
+      const isMine = piece && ((chessColor === "w" && piece === piece.toUpperCase()) || (chessColor === "b" && piece === piece.toLowerCase()));
+
+      if (!chessSelected) {
+        if (!isMine) return;
+        chessSelected = { r, c };
+        renderChessBoard();
+        return;
+      }
+      if (chessSelected.r === r && chessSelected.c === c) {
+        chessSelected = null;
+        renderChessBoard();
+        return;
+      }
+      if (isMine) {
+        chessSelected = { r, c };
+        renderChessBoard();
+        return;
+      }
+
+      const from = chessSelected;
+      chessSelected = null;
+      try {
+        const res = await apiFetch(`/chess/game/${chessGameId}/move`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ color: chessColor, fr: from.r, fc: from.c, tr: r, tc: c }),
+        });
+        chessState = await res.json();
+        renderChessBoard();
+      } catch (e) {
+        toast(e.message);
+        renderChessBoard();
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 5000);
+    setInterval(pollChess, 1200);
+  </script>
+</body>
+</html>
