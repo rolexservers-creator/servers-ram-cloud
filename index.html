@@ -682,8 +682,17 @@
             renderBarsAndMoves();
           }
         }
-        const prof = await api(`/auth/profile?username=${encodeURIComponent(currentUser.username)}`);
-        currentUser = prof; updateProfileUI();
+        try {
+          const prof = await api(`/auth/profile?username=${encodeURIComponent(currentUser.username)}`);
+          currentUser = prof;
+          localStorage.setItem("satranc_user", JSON.stringify(currentUser));
+          updateProfileUI();
+        } catch (pe) {
+          if (String(pe.message).includes("Kullanici bulunamadi")) {
+            logout();
+            return;
+          }
+        }
         const lb = await api("/leaderboard");
         const lbBox = document.getElementById("lbBox");
         const players = lb.players || [];
