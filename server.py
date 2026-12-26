@@ -298,6 +298,8 @@ class ChessManager:
         "easy": ("Kolay Bot", 250),
         "medium": ("Orta Bot", 600),
         "hard": ("Zor Bot", 1200),
+        "master": ("Usta Bot", 3500),
+        "gm": ("Büyükusta Bot", 4000),
     }
 
     PIECE_VAL = {"p": 10, "n": 30, "b": 32, "r": 50, "q": 90, "k": 900}
@@ -626,17 +628,93 @@ class ChessManager:
                 })
             return out[-20:]
 
-    def _pick_bot_move(self, g: dict) -> Optional[tuple[int, int, int, int]]:
+    def _game_to_fen(self, g: dict) -> str:
+        board = g["board"]
+        rows = []
+        for r in range(8):
+            empty = 0
+            s = ""
+            for c in range(8):
+                ch = board[r][c]
+                if ch:
+                    if empty:
+                        s += str(empty)
+                        empty = 0
+                    s += ch
+                else:
+                    empty += 1
+            if empty:
+                s += str(empty)
+            rows.append(s)
+        cast = g.get("castling") or {}
+        cs = "".join(k for k, flag in (("K", "wK"), ("Q", "wQ"), ("k", "bK"), ("q", "bQ")) if cast.get(flag)) or "-"
+        ep_v = g.get("en_passant")
+        ep = f"{'abcdefgh'[ep_v[1]]}{8 - ep_v[0]}" if (isinstance(ep_v, list) and len(ep_v) == 2) else "-"
+        fm = max(1, (len(g.get("moves") or []) // 2) + 1)
+        return f"{'/'.join(rows)} {g['turn']} {cs} {ep} 0 {fm}"
+
+    def _query_strong_engine(self, fen: str, depth: int = 15, use_cloud: bool = True) -> Optional[tuple[int, int, int, int, str]]:
+        files = "abcdefgh"
+
+        def parse_uci(mv: str) -> Optional[tuple[int, int, int, int, str]]:
+            if not mv or len(mv) < 4:
+                return None
+            f1, f2 = files.find(mv[0].lower()), files.find(mv[2].lower())
+            r1 = 8 - int(mv[1]) if mv[1].isdigit() else -1
+            r2 = 8 - int(mv[3]) if mv[3].isdigit() else -1
+            if not (0 <= f1 < 8 and 0 <= r1 < 8 and 0 <= f2 < 8 and 0 <= r2 < 8):
+                return None
+            promo = mv[4].lower() if len(mv) >= 5 and mv[4].lower() in ("q", "r", "b", "n") else "q"
+            return (r1, f1, r2, f2, promo)
+
+        if use_cloud:
+            try:
+                url = "https://lichess.org/api/cloud-eval?multiPv=1&fen=" + urllib.parse.quote(fen, safe="")
+                req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ServersSatranc/1.0"})
+                with urllib.request.urlopen(req, timeout=1.6) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                    pvs = data.get("pvs") or []
+                    if pvs and isinstance(pvs[0].get("moves"), str):
+                        mv = pvs[0]["moves"].strip().split()[0]
+                        parsed = parse_uci(mv)
+                        if parsed:
+                            return parsed
+            except Exception:
+                pass
+
+        try:
+            url = f"https://stockfish.online/api/s/v2.php?fen={urllib.parse.quote(fen, safe='')}&depth={depth}"
+            req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ServersSatranc/1.0"})
+            with urllib.request.urlopen(req, timeout=3.5) as r:
+                data = json.loads(r.read().decode("utf-8"))
+                if data.get("success") and isinstance(data.get("bestmove"), str):
+                    parts = data["bestmove"].split()
+                    if len(parts) >= 2 and parts[0] == "bestmove" and parts[1] != "(none)":
+                        parsed = parse_uci(parts[1])
+                        if parsed:
+                            return parsed
+        except Exception:
+            pass
+        return None
+
+    def _pick_bot_move(self, g: dict) -> Optional[tuple[int, int, int, int, str]]:
         board = g["board"]
         level = g.get("bot_level", "medium")
         moves = self._legal_moves(board, "b", g["castling"], g["en_passant"])
         if not moves:
             return None
+
+        # 3500 ELO (master) & 4000 ELO (gm): Real Stockfish Online / Lichess Cloud engine!
+        if level in ("master", "gm"):
+            fen = self._game_to_fen(g)
+            eng = self._query_strong_engine(fen, depth=15 if level == "gm" else 12, use_cloud=(level == "gm"))
+            if eng and (eng[0], eng[1], eng[2], eng[3]) in moves:
+                return eng
+
         if level == "easy":
             caps = [m for m in moves if board[m[2]][m[3]]]
-            if caps and random.random() < 0.45:
-                return random.choice(caps)
-            return random.choice(moves)
+            chosen = random.choice(caps) if (caps and random.random() < 0.45) else random.choice(moves)
+            return (chosen[0], chosen[1], chosen[2], chosen[3], "q")
 
         def score_move(m: tuple[int, int, int, int]) -> float:
             fr, fc, tr, tc = m
@@ -647,7 +725,7 @@ class ChessManager:
             nb = self._apply_board_move(board, fr, fc, tr, tc, g["en_passant"])
             if self._in_check(nb, "w"):
                 s += 12
-            if level == "hard":
+            if level in ("hard", "master", "gm"):
                 opp_moves = self._legal_moves(nb, "w", g["castling"], None)
                 if not opp_moves:
                     return 99999 if self._in_check(nb, "w") else 0
@@ -661,7 +739,8 @@ class ChessManager:
                 s -= max_loss
             return s + random.random() * 1.5
 
-        return max(moves, key=score_move)
+        best = max(moves, key=score_move)
+        return (best[0], best[1], best[2], best[3], "q")
 
     def start_bot_game(self, nick: str, level: str = "medium", time_control: str = "5") -> dict:
         nick = (nick or "Oyuncu").strip()[:24] or "Oyuncu"
@@ -676,16 +755,25 @@ class ChessManager:
 
     def _schedule_bot_reply(self, gid: str) -> None:
         def _run() -> None:
-            time.sleep(0.22)
+            time.sleep(0.20)
             with self._lock:
                 g = self._games.get(gid)
                 if not g or g["status"] != "active" or g["turn"] != "b" or not g.get("bot_level"):
                     return
-                m = self._pick_bot_move(g)
-                if not m:
-                    return
-                fr, fc, tr, tc = m
-            self.make_move(gid, "b", fr, fc, tr, tc)
+                g_copy = {
+                    "board": [row[:] for row in g["board"]],
+                    "turn": g["turn"],
+                    "castling": dict(g["castling"]),
+                    "en_passant": list(g["en_passant"]) if g["en_passant"] else None,
+                    "moves": list(g["moves"]),
+                    "bot_level": g["bot_level"],
+                }
+            # Compute move outside the lock so network calls (3500/4000 ELO) never block other games!
+            m = self._pick_bot_move(g_copy)
+            if not m:
+                return
+            fr, fc, tr, tc, promo = m
+            self.make_move(gid, "b", fr, fc, tr, tc, promo)
 
         threading.Thread(target=_run, daemon=True).start()
 

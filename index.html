@@ -621,10 +621,12 @@
       <!-- BOT MODE -->
       <div id="panelBot" class="card-section" style="display:none;">
         <div class="sec-title">Bot Zorluğu Seç</div>
-        <div class="bot-list">
+        <div class="bot-list" style="max-height:195px;overflow-y:auto;">
           <button class="bot-card" data-lvl="easy" onclick="pickBot('easy', this)"><span>🤖 Kolay Bot</span><span style="color:var(--green)">250 ELO</span></button>
           <button class="bot-card active" data-lvl="medium" onclick="pickBot('medium', this)"><span>🤖 Orta Bot</span><span style="color:var(--amber)">600 ELO</span></button>
-          <button class="bot-card" data-lvl="hard" onclick="pickBot('hard', this)"><span>🤖 Zor Bot</span><span style="color:#ef4444">1200 ELO</span></button>
+          <button class="bot-card" data-lvl="hard" onclick="pickBot('hard', this)"><span>🤖 Zor Bot</span><span style="color:#f97316">1200 ELO</span></button>
+          <button class="bot-card" data-lvl="master" onclick="pickBot('master', this)"><span>🤖 Usta Bot</span><span style="color:#ef4444">3500 ELO</span></button>
+          <button class="bot-card" data-lvl="gm" onclick="pickBot('gm', this)"><span>🤖 Büyükusta Bot</span><span style="color:#c084fc">4000 ELO</span></button>
         </div>
         <button class="btn" onclick="playBot()">Botla Maç Başlat</button>
       </div>
@@ -805,7 +807,7 @@
         logout: "Sign Out", onlineTab: "⚔️ Online Match", botTab: "🤖 Play Bot",
         pickTime: "Time Control", bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", min: "min",
         findMatch: "Play — Find Opponent", cancelMatch: "Cancel Search",
-        pickBot: "Select Bot Difficulty", easyBot: "Easy Bot", medBot: "Medium Bot", hardBot: "Hard Bot",
+        pickBot: "Select Bot Difficulty", easyBot: "Easy Bot", medBot: "Medium Bot", hardBot: "Hard Bot", masterBot: "Master Bot", gmBot: "Grandmaster Bot",
         startBot: "Start Bot Match", leaderboard: "🏆 Leaderboard (ELO)",
         matchStatus: "Match Status", defaultStatus: "Pick Online Match or Bot on the left to start playing.",
         moves: "Moves", noMoves: "No moves yet.", chatTitle: "Match Chat", chatPh: "Type a message...", send: "Send",
@@ -826,7 +828,7 @@
         logout: "Çıkış Yap", onlineTab: "⚔️ Online Maç", botTab: "🤖 Botla Oyna",
         pickTime: "Süre Seç", bullet: "Mermi", blitz: "Yıldırım", rapid: "Hızlı", min: "dk",
         findMatch: "Oyna — Rakip Bul", cancelMatch: "Eşleşmeyi İptal Et",
-        pickBot: "Bot Zorluğu Seç", easyBot: "Kolay Bot", medBot: "Orta Bot", hardBot: "Zor Bot",
+        pickBot: "Bot Zorluğu Seç", easyBot: "Kolay Bot", medBot: "Orta Bot", hardBot: "Zor Bot", masterBot: "Usta Bot", gmBot: "Büyükusta Bot",
         startBot: "Botla Maç Başlat", leaderboard: "🏆 Liderlik Tablosu (ELO)",
         matchStatus: "Maç Durumu", defaultStatus: "Sol panelden Online Maç veya Bot seçip oyuna başla.",
         moves: "Hamleler", noMoves: "Henüz hamle yok.", chatTitle: "Maç Sohbeti", chatPh: "Mesaj yaz...", send: "Gönder",
@@ -847,7 +849,7 @@
         logout: "Выйти", onlineTab: "⚔️ Онлайн матч", botTab: "🤖 С ботом",
         pickTime: "Контроль времени", bullet: "Пуля", blitz: "Блиц", rapid: "Рапид", min: "мин",
         findMatch: "Играть — Найти соперника", cancelMatch: "Отменить поиск",
-        pickBot: "Сложность бота", easyBot: "Лёгкий бот", medBot: "Средний бот", hardBot: "Сложный бот",
+        pickBot: "Сложность бота", easyBot: "Лёгкий бот", medBot: "Средний бот", hardBot: "Сложный бот", masterBot: "Мастер бот", gmBot: "Гроссмейстер",
         startBot: "Начать с ботом", leaderboard: "🏆 Лидеры (ELO)",
         matchStatus: "Статус матча", defaultStatus: "Выберите Онлайн матч или Бота слева, чтобы начать.",
         moves: "Ходы", noMoves: "Ходов пока нет.", chatTitle: "Чат матча", chatPh: "Написать сообщение...", send: "Отправить",
@@ -868,7 +870,7 @@
         logout: "Abmelden", onlineTab: "⚔️ Online-Spiel", botTab: "🤖 Gegen Bot",
         pickTime: "Bedenkzeit", bullet: "Bullet", blitz: "Blitz", rapid: "Schnell", min: "Min",
         findMatch: "Spielen — Gegner suchen", cancelMatch: "Suche abbrechen",
-        pickBot: "Bot-Stärke wählen", easyBot: "Leichter Bot", medBot: "Mittlerer Bot", hardBot: "Starker Bot",
+        pickBot: "Bot-Stärke wählen", easyBot: "Leichter Bot", medBot: "Mittlerer Bot", hardBot: "Starker Bot", masterBot: "Meister-Bot", gmBot: "Großmeister-Bot",
         startBot: "Bot-Spiel starten", leaderboard: "🏆 Rangliste (ELO)",
         matchStatus: "Spielstatus", defaultStatus: "Wähle links Online-Spiel oder Bot, um zu starten.",
         moves: "Züge", noMoves: "Noch keine Züge.", chatTitle: "Spiel-Chat", chatPh: "Nachricht schreiben...", send: "Senden",
@@ -889,7 +891,7 @@
         logout: "Salir", onlineTab: "⚔️ Partida Online", botTab: "🤖 Jugar vs Bot",
         pickTime: "Control de tiempo", bullet: "Bala", blitz: "Blitz", rapid: "Rápida", min: "min",
         findMatch: "Jugar — Buscar rival", cancelMatch: "Cancelar búsqueda",
-        pickBot: "Dificultad del Bot", easyBot: "Bot Fácil", medBot: "Bot Medio", hardBot: "Bot Difícil",
+        pickBot: "Dificultad del Bot", easyBot: "Bot Fácil", medBot: "Bot Medio", hardBot: "Bot Difícil", masterBot: "Bot Maestro", gmBot: "Gran Maestro",
         startBot: "Iniciar vs Bot", leaderboard: "🏆 Clasificación (ELO)",
         matchStatus: "Estado", defaultStatus: "Elige Partida Online o Bot a la izquierda para empezar.",
         moves: "Jugadas", noMoves: "Sin jugadas aún.", chatTitle: "Chat", chatPh: "Escribe un mensaje...", send: "Enviar",
@@ -952,7 +954,7 @@
       tcBtns.forEach(b => { if (tcMap[b.dataset.tc]) b.innerHTML = tcMap[b.dataset.tc]; });
 
       const botCards = document.querySelectorAll(".bot-card");
-      const botNames = { easy: `🤖 ${t("easyBot")}`, medium: `🤖 ${t("medBot")}`, hard: `🤖 ${t("hardBot")}` };
+      const botNames = { easy: `🤖 ${t("easyBot")}`, medium: `🤖 ${t("medBot")}`, hard: `🤖 ${t("hardBot")}`, master: `🤖 ${t("masterBot")}`, gm: `🤖 ${t("gmBot")}` };
       botCards.forEach(b => { const sp = b.querySelector("span"); if (sp && botNames[b.dataset.lvl]) sp.textContent = botNames[b.dataset.lvl]; });
 
       document.querySelectorAll("#panelOnline .sec-title").forEach(e => e.textContent = t("pickTime"));
