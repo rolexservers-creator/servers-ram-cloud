@@ -58,6 +58,7 @@
 
     /* 3-COLUMN SPACIOUS LAYOUT */
     .app {
+      --board-size: min(80vh, 92vw, 640px);
       display: grid;
       grid-template-columns: 280px minmax(340px, 1fr) 310px;
       gap: 22px;
@@ -68,8 +69,29 @@
       align-items: center;
     }
     @media (max-width: 1120px) {
-      .app { grid-template-columns: 1fr; padding: 14px; gap: 16px; }
+      .app {
+        --board-size: min(calc(100vw - 24px), 68vh, 520px);
+        grid-template-columns: 1fr;
+        padding: 10px 12px 24px;
+        gap: 14px;
+        align-items: start;
+      }
+      .board-col { order: -1; }
     }
+    body.is-mobile .app {
+      --board-size: min(calc(100vw - 16px), 66vh, 480px);
+      grid-template-columns: 1fr;
+      padding: 8px 8px 20px;
+      gap: 12px;
+      align-items: start;
+    }
+    body.is-mobile .board-col { order: -1; }
+    body.is-mobile .col-panel { height: auto; padding: 12px; gap: 10px; }
+    body.is-mobile .piece { filter: none !important; }
+    body.is-mobile .board-shell { box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+    body.is-mobile #authOverlay { backdrop-filter: none; background: rgba(16, 15, 13, 0.96); }
+    body.is-mobile .player-bar { padding: 7px 10px; }
+    body.is-mobile .clock { font-size: 1rem; padding: 4px 10px; min-width: 68px; }
 
     .col-panel {
       background: var(--panel);
@@ -136,9 +158,9 @@
     .bot-card.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.2); }
 
     /* CENTER BOARD */
-    .board-col { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .board-col { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
     .player-bar {
-      width: min(80vh, 92vw, 640px);
+      width: var(--board-size);
       display: flex; align-items: center; justify-content: space-between;
       padding: 10px 14px; background: var(--panel);
       border-radius: 10px; border: 1px solid var(--border);
@@ -164,8 +186,9 @@
 
     .board-shell {
       position: relative;
-      width: min(80vh, 92vw, 640px);
-      aspect-ratio: 1 / 1;
+      width: var(--board-size);
+      height: var(--board-size);
+      flex-shrink: 0;
       border-radius: 6px;
       overflow: hidden;
       box-shadow: 0 16px 44px rgba(0,0,0,0.55);
@@ -175,11 +198,14 @@
       touch-action: none;
     }
     .board-grid {
-      display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
       width: 100%; height: 100%;
     }
     .sq {
       position: relative; width: 100%; height: 100%;
+      min-width: 0; min-height: 0; overflow: hidden;
       display: flex; align-items: center; justify-content: center;
       -webkit-user-drag: none;
     }
@@ -313,8 +339,8 @@
     #evalBarWrap {
       display: none;
       flex-direction: column;
-      width: 26px;
-      height: min(80vh, 92vw, 640px);
+      width: 24px;
+      height: var(--board-size);
       background: #403d39;
       border-radius: 5px;
       overflow: hidden;
@@ -706,6 +732,16 @@
       moves: [], chat: [], status: "idle", winner: null, last_move: null
     };
     let lastMoveCount = 0;
+    let lastRenderedMovesLen = -1;
+    let lastRenderedChatLen = -1;
+    let lastLbHash = "";
+    let pollInFlight = false;
+    const isMobileDevice = () => window.matchMedia("(max-width: 900px), (pointer: coarse)").matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    function syncMobileClass() {
+      document.body.classList.toggle("is-mobile", isMobileDevice());
+    }
+    syncMobileClass();
+    window.addEventListener("resize", syncMobileClass, { passive: true });
     let ptrDown = null, dragX = 0, dragY = 0, dragRaf = null, hoverSq = null;
     let rmbStart = null;
     let rightMarks = new Map(); // "r,c" -> color
@@ -1362,14 +1398,18 @@
       topClock.className = "clock" + (isTopTurn ? (topMs < 20000 ? " low" : " active") : "");
       botClock.className = "clock" + (isBotTurn ? (botMs < 20000 ? " low" : " active") : "");
 
-      const mp = document.getElementById("movesPanel");
-      if (!state.moves || !state.moves.length) mp.innerHTML = '<div style="color:var(--muted)">Henüz hamle yok.</div>';
-      else {
-        let html = "";
-        for (let i = 0; i < state.moves.length; i += 2) {
-          html += `<div class="move-row"><span class="move-num">${(i/2)+1}.</span><span>${esc(state.moves[i]?.move||"")}</span><span>${esc(state.moves[i+1]?.move||"")}</span></div>`;
+      const curLen = (state.moves && state.moves.length) ? state.moves.length : 0;
+      if (curLen !== lastRenderedMovesLen) {
+        lastRenderedMovesLen = curLen;
+        const mp = document.getElementById("movesPanel");
+        if (!curLen) mp.innerHTML = '<div style="color:var(--muted)">Henüz hamle yok.</div>';
+        else {
+          let html = "";
+          for (let i = 0; i < curLen; i += 2) {
+            html += `<div class="move-row"><span class="move-num">${(i/2)+1}.</span><span>${esc(state.moves[i]?.move||"")}</span><span>${esc(state.moves[i+1]?.move||"")}</span></div>`;
+          }
+          mp.innerHTML = html; mp.scrollTop = mp.scrollHeight;
         }
-        mp.innerHTML = html; mp.scrollTop = mp.scrollHeight;
       }
     }
 
@@ -1659,9 +1699,13 @@
       document.getElementById("drawBanner").style.display = (state.status === "active" && state.draw_offer && myColor && state.draw_offer !== myColor) ? "flex" : "none";
       document.getElementById("rematchBanner").style.display = (state.status === "finished" && state.rematch_offer && myColor && state.rematch_offer !== myColor) ? "flex" : "none";
 
-      if (state.chat) {
+      const chatArr = state.chat || [];
+      if (chatArr.length !== lastRenderedChatLen) {
+        lastRenderedChatLen = chatArr.length;
         const cm = document.getElementById("chatMsgs");
-        cm.innerHTML = state.chat.map(m => `<div><strong style="color:var(--green)">${esc(m.sender)}:</strong> ${esc(m.text)}</div>`).join("") || '<span style="color:var(--muted)">Henüz mesaj yok.</span>';
+        cm.innerHTML = chatArr.map(m =>
+          `<div><span style="color:var(--muted);font-size:0.74rem;">[${esc(m.time || "")}]</span> <strong style="color:var(--green)">${esc(m.sender)}:</strong> ${esc(m.text)}</div>`
+        ).join("") || '<span style="color:var(--muted)">Henüz mesaj yok.</span>';
         cm.scrollTop = cm.scrollHeight;
       }
       renderResultCard();
@@ -1687,8 +1731,15 @@
       const inp = document.getElementById("chatInput"), text = inp.value.trim();
       if (!text || !gameId || !currentUser) return;
       inp.value = "";
+      // Optimistic local append (0ms instant chat!)
+      if (!Array.isArray(state.chat)) state.chat = [];
+      const nowStr = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      state.chat.push({ sender: currentUser.username, text, time: nowStr });
+      updateStatusText();
       try {
-        state = await api(`/chess/game/${gameId}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sender: currentUser.username, text }) });
+        const g = await api(`/chess/game/${gameId}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sender: currentUser.username, text }) });
+        state.chat = g.chat || state.chat;
+        lastRenderedChatLen = -1;
         updateStatusText();
       } catch (e) { toast(e.message); }
     }
@@ -1935,6 +1986,7 @@
           body: JSON.stringify({ nick: currentUser.username, level: selectedBot, time_control: selectedTc }),
         });
         ticket = null; gameId = g.game_id; myColor = "w"; manualFlip = false; premove = null;
+        lastRenderedMovesLen = -1; lastRenderedChatLen = -1;
         state = g; lastMoveCount = 0; saveActiveGame();
         playChessSound("start");
         updateStatusText(); renderBoard();
@@ -1961,6 +2013,7 @@
         });
         if (data.status === "matched") {
           ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; premove = null; saveActiveGame();
+          lastRenderedMovesLen = -1; lastRenderedChatLen = -1;
           btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul"; btnCancel.style.display = "none";
           box.style.color = "#81b64c"; box.textContent = `Eşleşildi! Rakip: ${data.opponent}`;
           playChessSound("start");
@@ -2001,7 +2054,8 @@
 
     let slowTick = 0;
     async function pollLoop() {
-      if (!currentUser) return;
+      if (!currentUser || pollInFlight) return;
+      pollInFlight = true;
       slowTick++;
       try {
         if (ticket) {
@@ -2009,6 +2063,7 @@
           const data = await api(`/chess/matchmake?ticket=${encodeURIComponent(curTicket)}`);
           if (data.status === "matched" && ticket === curTicket) {
             ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; premove = null; saveActiveGame();
+          lastRenderedMovesLen = -1; lastRenderedChatLen = -1;
             const btnPlay = document.getElementById("btnPlay");
             btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul";
             document.getElementById("btnCancel").style.display = "none";
@@ -2094,15 +2149,21 @@
             dot.style.borderColor = h.cmd_online ? "#81b64c" : "#ef4444";
           }
           const lb = await api("/leaderboard");
-          const lbBox = document.getElementById("lbBox");
           const players = lb.players || [];
-          lbBox.innerHTML = players.length ? players.map((p, idx) => `
-            <div class="lb-row">
-              <span><strong>#${idx+1} ${esc(p.username)}</strong> (${p.wins}G/${p.losses}M)</span>
-              <span style="color:var(--green);font-weight:800;">${p.elo}</span>
-            </div>`).join("") : '<div style="color:var(--muted);font-size:0.82rem;">Henüz oyuncu yok.</div>';
+          const lbHash = JSON.stringify(players);
+          if (lbHash !== lastLbHash) {
+            lastLbHash = lbHash;
+            const lbBox = document.getElementById("lbBox");
+            lbBox.innerHTML = players.length ? players.map((p, idx) => `
+              <div class="lb-row">
+                <span><strong>#${idx+1} ${esc(p.username)}</strong> (${p.wins}G/${p.losses}M)</span>
+                <span style="color:var(--green);font-weight:800;">${p.elo}</span>
+              </div>`).join("") : '<div style="color:var(--muted);font-size:0.82rem;">Henüz oyuncu yok.</div>';
+          }
         }
-      } catch {}
+      } catch {} finally {
+        pollInFlight = false;
+      }
     }
 
     function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
@@ -2128,7 +2189,7 @@
 
     renderBoard();
     pollLoop();
-    setInterval(pollLoop, 380);
+    setInterval(pollLoop, isMobileDevice() ? 750 : 450);
   </script>
 </body>
 </html>
