@@ -6,10 +6,10 @@
   <title>Servers Satranç — Online Satranç</title>
   <style>
     :root {
-      --bg: #302e2b;
-      --panel: #262522;
-      --panel-2: #1f1e1b;
-      --border: #3c3a37;
+      --bg: #2b2926;
+      --panel: #21201d;
+      --panel-2: #191816;
+      --border: #383632;
       --text: #f3f3f3;
       --muted: #9b9995;
       --green: #81b64c;
@@ -20,6 +20,7 @@
       --sq-last-dark: #b9ca43;
       --sq-sel: #f6f669;
       --danger: #ca3431;
+      --amber: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -30,9 +31,10 @@
       overflow-x: hidden;
     }
 
+    /* AUTH OVERLAY */
     #authOverlay {
       position: fixed; inset: 0;
-      background: rgba(18, 17, 15, 0.92);
+      background: rgba(16, 15, 13, 0.92);
       backdrop-filter: blur(8px);
       display: flex; align-items: center; justify-content: center;
       z-index: 5000;
@@ -52,35 +54,108 @@
     .auth-tab.active { background: var(--green); color: #fff; border-color: var(--green); }
     .auth-err { color: #ff6b6b; font-size: 0.84rem; margin-bottom: 10px; min-height: 18px; text-align: center; }
 
+    /* 3-COLUMN SPACIOUS LAYOUT */
     .app {
-      display: grid; grid-template-columns: minmax(320px, 1fr) 370px;
-      gap: 20px; max-width: 1200px; min-height: 100vh;
-      margin: 0 auto; padding: 18px 20px; align-items: center;
+      display: grid;
+      grid-template-columns: 280px minmax(340px, 1fr) 310px;
+      gap: 22px;
+      max-width: 1440px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 20px 24px;
+      align-items: center;
     }
-    @media (max-width: 920px) { .app { grid-template-columns: 1fr; padding: 12px; gap: 14px; } }
+    @media (max-width: 1120px) {
+      .app { grid-template-columns: 1fr; padding: 14px; gap: 16px; }
+    }
 
+    .col-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: min(82vh + 116px, 760px);
+    }
+    @media (max-width: 1120px) { .col-panel { height: auto; } }
+
+    .card-section {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sec-title {
+      font-size: 0.76rem; font-weight: 800; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+
+    .brand { display: flex; align-items: center; justify-content: space-between; }
+    .brand-title { font-size: 1.12rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .status-pill {
+      font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+
+    .profile-card {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    }
+
+    /* Mode Tabs (Online vs Bot) */
+    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .mode-tab {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 9px 6px; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer;
+    }
+    .mode-tab.active { background: #34322e; color: #fff; border-color: var(--green); }
+
+    .tc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tc-btn {
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 10px 6px; font-size: 0.82rem; font-weight: 700; cursor: pointer; text-align: center;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .tc-btn:hover { color: #fff; border-color: #5a5751; }
+    .tc-btn.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.22); }
+
+    .bot-list { display: flex; flex-direction: column; gap: 7px; }
+    .bot-card {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 10px 12px; font-size: 0.86rem; font-weight: 700; cursor: pointer;
+    }
+    .bot-card:hover { color: #fff; border-color: #5a5751; }
+    .bot-card.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.2); }
+
+    /* CENTER BOARD */
     .board-col { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
     .player-bar {
       width: min(80vh, 92vw, 640px);
       display: flex; align-items: center; justify-content: space-between;
-      padding: 8px 12px; background: var(--panel);
-      border-radius: 8px; border: 1px solid var(--border);
+      padding: 10px 14px; background: var(--panel);
+      border-radius: 10px; border: 1px solid var(--border);
     }
     .player-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .avatar {
-      width: 34px; height: 34px; border-radius: 6px;
+      width: 36px; height: 36px; border-radius: 7px;
       display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 0.95rem; flex-shrink: 0;
+      font-weight: 800; font-size: 1.05rem; flex-shrink: 0;
     }
     .avatar.white { background: #e5e5e5; color: #1a1a1a; }
     .avatar.black { background: #141414; color: #fff; border: 1px solid #444; }
-    .pname { font-weight: 700; font-size: 0.96rem; }
-    .pelo { color: var(--muted); font-weight: 600; font-size: 0.84rem; margin-left: 4px; }
+    .pname { font-weight: 700; font-size: 0.98rem; }
+    .pelo { color: var(--muted); font-weight: 600; font-size: 0.85rem; margin-left: 5px; }
     .clock {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 1.15rem; font-weight: 800; padding: 5px 12px; border-radius: 6px;
+      font-size: 1.18rem; font-weight: 800; padding: 6px 14px; border-radius: 7px;
       background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
-      min-width: 78px; text-align: center;
+      min-width: 82px; text-align: center;
     }
     .clock.active { background: #fff; color: #111; border-color: #fff; }
     .clock.low { background: var(--danger); color: #fff; border-color: var(--danger); }
@@ -88,8 +163,8 @@
     .board-shell {
       position: relative;
       width: min(80vh, 92vw, 640px); height: min(80vh, 92vw, 640px);
-      border-radius: 6px; overflow: hidden;
-      box-shadow: 0 14px 40px rgba(0,0,0,0.55);
+      border-radius: 8px; overflow: hidden;
+      box-shadow: 0 16px 44px rgba(0,0,0,0.55);
       user-select: none; touch-action: none;
     }
     .board-grid {
@@ -118,69 +193,54 @@
       filter: drop-shadow(0 10px 16px rgba(0,0,0,0.45));
     }
 
-    .sidebar {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      padding: 16px; display: flex; flex-direction: column; gap: 10px;
-      height: min(80vh + 116px, 760px);
-    }
-    @media (max-width: 920px) { .sidebar { height: auto; } }
-    .brand { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-    .brand-title { font-size: 1.12rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
-    .profile-box {
-      display: flex; align-items: center; justify-content: space-between;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 0.86rem;
-    }
-    .tc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .tc-btn {
-      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 7px; padding: 7px 4px; font-size: 0.78rem; font-weight: 700; cursor: pointer; text-align: center;
-      transition: background 0.1s, border-color 0.1s;
-    }
-    .tc-btn:hover { color: #fff; border-color: #555; }
-    .tc-btn.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.22); }
     input {
       width: 100%; background: var(--panel-2); border: 1px solid var(--border);
       color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 0.94rem; outline: none; margin-bottom: 10px;
     }
     input:focus { border-color: var(--green); }
     .btn {
-      width: 100%; border: none; border-radius: 8px; padding: 11px 14px;
-      font-size: 0.95rem; font-weight: 800; cursor: pointer; color: #fff;
+      width: 100%; border: none; border-radius: 8px; padding: 12px 14px;
+      font-size: 0.96rem; font-weight: 800; cursor: pointer; color: #fff;
       background: var(--green); box-shadow: 0 4px 0 #5d8a32;
     }
     .btn:hover { background: var(--green-hover); }
     .btn:active { transform: translateY(1px); }
-    .btn.secondary { background: #3c3a37; box-shadow: 0 3px 0 #262522; font-weight: 700; font-size: 0.83rem; padding: 8px 10px; }
+    .btn:disabled { opacity: 0.78; cursor: wait; }
+    .btn.secondary { background: #3a3834; box-shadow: 0 3px 0 #242320; font-weight: 700; font-size: 0.85rem; padding: 9px 12px; }
     .btn.secondary:hover { background: #4a4844; }
-    .btn.danger { background: var(--danger); box-shadow: 0 3px 0 #8d201e; font-size: 0.83rem; padding: 8px 10px; }
+    .btn.danger { background: var(--danger); box-shadow: 0 3px 0 #8d201e; font-size: 0.85rem; padding: 9px 12px; }
+
     .status-box {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 11px; font-size: 0.83rem; color: #d6d4d0;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-size: 0.88rem; color: #e2e0dc; font-weight: 600; line-height: 1.4;
     }
     .offer-banner {
-      background: #2b2926; border: 1px solid #f59e0b; border-radius: 8px;
-      padding: 8px 10px; font-size: 0.82rem; display: none; flex-direction: column; gap: 6px;
+      background: #2b271e; border: 1px solid var(--amber); border-radius: 10px;
+      padding: 10px 12px; font-size: 0.84rem; display: none; flex-direction: column; gap: 8px;
     }
-    .chat-box {
-      display: none; flex-direction: column; gap: 6px;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
-    }
-    .chat-msgs { max-height: 85px; overflow-y: auto; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
-    .chat-input-row { display: flex; gap: 6px; }
-    .chat-input-row input { margin: 0; padding: 6px 8px; font-size: 0.82rem; }
-    .chat-input-row button { width: auto; padding: 6px 10px; font-size: 0.8rem; }
     .moves-panel {
-      flex: 1; min-height: 95px; background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 8px; overflow-y: auto; padding: 8px; font-size: 0.84rem;
+      flex: 1; min-height: 160px; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 10px; overflow-y: auto; padding: 10px; font-size: 0.88rem;
     }
-    .move-row { display: grid; grid-template-columns: 30px 1fr 1fr; padding: 3px 6px; border-radius: 4px; }
-    .move-row:nth-child(odd) { background: rgba(255,255,255,0.03); }
+    .move-row { display: grid; grid-template-columns: 34px 1fr 1fr; padding: 4px 8px; border-radius: 5px; }
+    .move-row:nth-child(odd) { background: rgba(255,255,255,0.035); }
     .move-num { color: var(--muted); }
-    .lb-box { max-height: 115px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+
+    .chat-box {
+      display: none; flex-direction: column; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .chat-msgs { height: 115px; overflow-y: auto; font-size: 0.83rem; display: flex; flex-direction: column; gap: 4px; }
+    .chat-input-row { display: flex; gap: 6px; }
+    .chat-input-row input { margin: 0; padding: 7px 10px; font-size: 0.84rem; }
+    .chat-input-row button { width: auto; padding: 7px 12px; font-size: 0.82rem; }
+
+    .lb-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
     .lb-row {
       display: flex; justify-content: space-between; align-items: center;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 0.8rem;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-size: 0.83rem;
     }
+
     #analysisModal {
       position: fixed; inset: 0; background: rgba(15,14,12,0.88); backdrop-filter: blur(6px);
       display: none; align-items: center; justify-content: center; z-index: 6000;
@@ -197,14 +257,15 @@
     .tag-inaccuracy { color: #f59e0b; font-weight: 700; }
     .tag-blunder { color: #ef4444; font-weight: 700; }
     #toast {
-      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: #1b1a18; color: #fff; border: 1px solid var(--green);
-      padding: 10px 18px; border-radius: 8px; font-size: 0.88rem; font-weight: 600;
-      display: none; z-index: 10000;
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #181715; color: #fff; border: 1px solid var(--green);
+      padding: 10px 20px; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+      display: none; z-index: 10000; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
   </style>
 </head>
 <body>
+  <!-- AUTH OVERLAY -->
   <div id="authOverlay">
     <div class="auth-card">
       <div class="auth-title">♟️ Servers Satranç</div>
@@ -221,7 +282,62 @@
   </div>
 
   <div class="app">
-    <div class="board-col">
+    <!-- LEFT COLUMN: PROFILE, PLAY MODE & LEADERBOARD -->
+    <aside class="col-panel">
+      <div class="brand">
+        <div class="brand-title">♟️ Servers Satranç</div>
+        <span id="apiDot" class="status-pill">●</span>
+      </div>
+
+      <div class="profile-card">
+        <div>
+          <div style="font-weight:800;font-size:0.98rem;" id="meName">-</div>
+          <div style="font-size:0.78rem;color:var(--muted);" id="meStats">0G / 0M</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="color:var(--green);font-weight:800;font-size:1.05rem;">ELO <span id="meElo">100</span></div>
+          <button onclick="logout()" style="background:none;border:none;color:var(--muted);font-size:0.76rem;cursor:pointer;text-decoration:underline;">Çıkış Yap</button>
+        </div>
+      </div>
+
+      <div class="mode-tabs">
+        <button id="tabOnline" class="mode-tab active" onclick="setPlayMode('online')">⚔️ Online Maç</button>
+        <button id="tabBot" class="mode-tab" onclick="setPlayMode('bot')">🤖 Botla Oyna</button>
+      </div>
+
+      <!-- ONLINE MODE -->
+      <div id="panelOnline" class="card-section">
+        <div class="sec-title">Süre Seç</div>
+        <div class="tc-grid">
+          <button class="tc-btn" data-tc="1" onclick="pickTc('1', this)">⚡ 1 dk<br>Mermi</button>
+          <button class="tc-btn" data-tc="3" onclick="pickTc('3', this)">🔥 3 dk<br>Yıldırım</button>
+          <button class="tc-btn active" data-tc="5" onclick="pickTc('5', this)">🔥 5 dk<br>Yıldırım</button>
+          <button class="tc-btn" data-tc="10" onclick="pickTc('10', this)">⏱️ 10 dk<br>Hızlı</button>
+        </div>
+        <button id="btnPlay" class="btn" onclick="findMatch()">Oyna — Rakip Bul</button>
+        <button id="btnCancel" class="btn secondary" style="display:none" onclick="cancelMatch()">Eşleşmeyi İptal Et</button>
+      </div>
+
+      <!-- BOT MODE -->
+      <div id="panelBot" class="card-section" style="display:none;">
+        <div class="sec-title">Bot Zorluğu Seç</div>
+        <div class="bot-list">
+          <button class="bot-card" data-lvl="easy" onclick="pickBot('easy', this)"><span>🤖 Kolay Bot</span><span style="color:var(--green)">250 ELO</span></button>
+          <button class="bot-card active" data-lvl="medium" onclick="pickBot('medium', this)"><span>🤖 Orta Bot</span><span style="color:var(--amber)">600 ELO</span></button>
+          <button class="bot-card" data-lvl="hard" onclick="pickBot('hard', this)"><span>🤖 Zor Bot</span><span style="color:#ef4444">1200 ELO</span></button>
+        </div>
+        <button class="btn" onclick="playBot()">Botla Maç Başlat</button>
+      </div>
+
+      <!-- LEADERBOARD -->
+      <div class="card-section" style="flex:1;min-height:0;">
+        <div class="sec-title">🏆 Liderlik Tablosu (ELO)</div>
+        <div id="lbBox" class="lb-box"></div>
+      </div>
+    </aside>
+
+    <!-- CENTER COLUMN: BOARD -->
+    <main class="board-col">
       <div class="player-bar">
         <div class="player-left">
           <div id="topAvatar" class="avatar black">♚</div>
@@ -241,65 +357,34 @@
         </div>
         <div id="botClock" class="clock">05:00</div>
       </div>
-    </div>
+    </main>
 
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-title">♟️ Servers Satranç <span id="apiDot" style="font-size:0.7rem;padding:2px 7px;border-radius:99px;background:#1f1e1b;border:1px solid #3c3a37;color:#9b9995;">●</span></div>
-        <button class="btn secondary" style="width:auto;padding:5px 10px;" onclick="logout()">Çıkış</button>
-      </div>
-
-      <div class="profile-box">
-        <div><strong id="meName">-</strong> <span id="meStats" style="color:var(--muted)"></span></div>
-        <div style="color:var(--green);font-weight:800;">ELO: <span id="meElo">100</span></div>
-      </div>
-
-      <div class="tc-grid">
-        <button class="tc-btn" data-tc="1" onclick="pickTc('1', this)">⚡ 1 dk<br>Mermi</button>
-        <button class="tc-btn" data-tc="3" onclick="pickTc('3', this)">🔥 3 dk<br>Yıldırım</button>
-        <button class="tc-btn active" data-tc="5" onclick="pickTc('5', this)">🔥 5 dk<br>Yıldırım</button>
-        <button class="tc-btn" data-tc="10" onclick="pickTc('10', this)">⏱️ 10 dk<br>Hızlı</button>
-      </div>
-
-      <button id="btnPlay" class="btn" onclick="findMatch()">Oyna — Rakip Bul</button>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-        <button class="tc-btn bot-btn" data-lvl="easy" onclick="pickBot('easy', this)">🤖 Kolay<br>250</button>
-        <button class="tc-btn bot-btn active" data-lvl="medium" onclick="pickBot('medium', this)">🤖 Orta<br>600</button>
-        <button class="tc-btn bot-btn" data-lvl="hard" onclick="pickBot('hard', this)">🤖 Zor<br>1200</button>
-      </div>
-      <button class="btn secondary" onclick="playBot()">🤖 Seçili Botla Oyna</button>
-      <button id="btnCancel" class="btn secondary" style="display:none" onclick="cancelMatch()">Eşleşmeyi İptal Et</button>
-      <div id="statusBox" class="status-box">Süre seç ve "Oyna — Rakip Bul" butonuna bas.</div>
+    <!-- RIGHT COLUMN: ACTIVE MATCH, MOVES, CHAT & CONTROLS -->
+    <aside class="col-panel">
+      <div class="sec-title">Maç Durumu</div>
+      <div id="statusBox" class="status-box">Sol panelden Online Maç veya Bot seçip oyuna başla.</div>
 
       <div id="drawBanner" class="offer-banner">
         <div><strong>½ Rakip berabere teklif etti!</strong></div>
-        <div style="display:flex;gap:6px;">
-          <button class="btn" style="padding:6px;font-size:0.8rem;" onclick="respondDraw(true)">Kabul Et</button>
-          <button class="btn secondary" style="padding:6px;font-size:0.8rem;" onclick="respondDraw(false)">Reddet</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" style="padding:7px;font-size:0.84rem;" onclick="respondDraw(true)">Kabul Et</button>
+          <button class="btn secondary" style="padding:7px;font-size:0.84rem;" onclick="respondDraw(false)">Reddet</button>
         </div>
       </div>
 
       <div id="rematchBanner" class="offer-banner">
         <div><strong>🔄 Rakip tekrar oynamak istiyor!</strong></div>
-        <div style="display:flex;gap:6px;">
-          <button class="btn" style="padding:6px;font-size:0.8rem;" onclick="respondRematch(true)">Kabul Et</button>
-          <button class="btn secondary" style="padding:6px;font-size:0.8rem;" onclick="respondRematch(false)">Reddet</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" style="padding:7px;font-size:0.84rem;" onclick="respondRematch(true)">Kabul Et</button>
+          <button class="btn secondary" style="padding:7px;font-size:0.84rem;" onclick="respondRematch(false)">Reddet</button>
         </div>
       </div>
 
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn secondary" style="flex:1" onclick="toggleFlip()">Tahtayı Çevir</button>
-        <button id="btnDraw" class="btn secondary" style="display:none;flex:1" onclick="offerDraw()">½ Berabere</button>
-        <button id="btnResign" class="btn danger" style="display:none;flex:1" onclick="resignGame()">Teslim Ol</button>
-      </div>
-
-      <div id="postGameRow" style="display:none;gap:6px;">
-        <button id="btnRematch" class="btn" style="flex:1;padding:8px;font-size:0.84rem;" onclick="offerRematch()">🔄 Tekrar Oyna</button>
-        <button class="btn secondary" style="flex:1;padding:8px;font-size:0.84rem;" onclick="openAnalysis()">🔍 Oyunu Analiz Et</button>
-      </div>
+      <div class="sec-title">Hamleler</div>
+      <div id="movesPanel" class="moves-panel">Henüz hamle yok.</div>
 
       <div id="chatBox" class="chat-box">
-        <div style="font-size:0.74rem;font-weight:700;color:var(--muted);">SOHBET</div>
+        <div class="sec-title">💬 Maç Sohbeti</div>
         <div id="chatMsgs" class="chat-msgs"></div>
         <div class="chat-input-row">
           <input id="chatInput" type="text" maxlength="140" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter') sendChat()" />
@@ -307,19 +392,25 @@
         </div>
       </div>
 
-      <div style="font-size:0.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Hamleler</div>
-      <div id="movesPanel" class="moves-panel">Henüz hamle yok.</div>
+      <div id="postGameRow" style="display:none;flex-direction:column;gap:8px;">
+        <button id="btnRematch" class="btn" style="padding:10px;font-size:0.9rem;" onclick="offerRematch()">🔄 Tekrar Oyna</button>
+        <button class="btn secondary" style="padding:10px;font-size:0.9rem;" onclick="openAnalysis()">🔍 Oyunu Analiz Et</button>
+      </div>
 
-      <div style="font-size:0.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Liderlik Tablosu (ELO)</div>
-      <div id="lbBox" class="lb-box"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn secondary" style="flex:1" onclick="toggleFlip()">Tahtayı Çevir</button>
+        <button id="btnDraw" class="btn secondary" style="display:none;flex:1" onclick="offerDraw()">½ Berabere</button>
+        <button id="btnResign" class="btn danger" style="display:none;flex:1" onclick="resignGame()">Teslim Ol</button>
+      </div>
     </aside>
   </div>
 
+  <!-- ANALYSIS MODAL -->
   <div id="analysisModal" onclick="if(event.target===this) this.style.display='none'">
     <div class="analysis-card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <strong style="font-size:1.1rem;">🔍 Oyun Analizi</strong>
-        <button class="btn secondary" style="width:auto;padding:4px 10px;" onclick="document.getElementById('analysisModal').style.display='none'">Kapat</button>
+        <button class="btn secondary" style="width:auto;padding:5px 12px;" onclick="document.getElementById('analysisModal').style.display='none'">Kapat</button>
       </div>
       <div id="analysisBody">Yükleniyor...</div>
     </div>
@@ -351,28 +442,24 @@
       ["P","P","P","P","P","P","P","P"], ["R","N","B","Q","K","B","N","R"],
     ];
 
-    let authMode = "login";
-    let currentUser = null;
-    let savedCreds = null;
+    let authMode = "login", currentUser = null, savedCreds = null;
     let selectedTc = "5", selectedBot = "medium";
     let ticket = null, gameId = null, myColor = null, manualFlip = false;
-    let selected = null, legalTargets = [];
-    let movePending = false;
+    let selected = null, legalTargets = [], movePending = false;
     let state = {
       board: INIT_BOARD.map(r => r.slice()), turn: "w", white: "Beyaz", black: "Siyah",
       white_elo: 100, black_elo: 100, white_ms: 300000, black_ms: 300000,
       castling: { wK: true, wQ: true, bK: true, bQ: true }, en_passant: null, in_check: null,
       moves: [], chat: [], status: "idle", winner: null, last_move: null
     };
-    let lastMoveCount = 0;
-    let dragging = null, dragX = 0, dragY = 0, dragRaf = null;
+    let lastMoveCount = 0, dragging = null, dragX = 0, dragY = 0, dragRaf = null;
     const dragGhost = document.getElementById("dragGhost");
     const boardShell = document.getElementById("boardShell");
 
     function toast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg; el.style.display = "block";
-      clearTimeout(window._tt); window._tt = setTimeout(() => el.style.display = "none", 2400);
+      clearTimeout(window._tt); window._tt = setTimeout(() => el.style.display = "none", 2600);
     }
 
     async function api(path, opts = {}) {
@@ -383,7 +470,13 @@
       return data;
     }
 
-    // AUTH (Never kicks user out on F5!)
+    function setPlayMode(mode) {
+      document.getElementById("tabOnline").className = "mode-tab" + (mode === "online" ? " active" : "");
+      document.getElementById("tabBot").className = "mode-tab" + (mode === "bot" ? " active" : "");
+      document.getElementById("panelOnline").style.display = mode === "online" ? "flex" : "none";
+      document.getElementById("panelBot").style.display = mode === "bot" ? "flex" : "none";
+    }
+
     function setAuthMode(mode) {
       authMode = mode;
       document.getElementById("tabLogin").className = "auth-tab" + (mode === "login" ? " active" : "");
@@ -399,24 +492,19 @@
       errEl.textContent = "";
       try {
         const res = await api(authMode === "login" ? "/auth/login" : "/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username, password }),
         });
-        currentUser = res.user;
-        savedCreds = { username, password };
+        currentUser = res.user; savedCreds = { username, password };
         localStorage.setItem("satranc_user", JSON.stringify(currentUser));
         localStorage.setItem("satranc_creds", JSON.stringify(savedCreds));
         document.getElementById("authOverlay").style.display = "none";
-        updateProfileUI();
-        pollLoop();
+        updateProfileUI(); pollLoop();
       } catch (e) { errEl.textContent = e.message; }
     }
 
     function logout() {
-      localStorage.removeItem("satranc_user");
-      localStorage.removeItem("satranc_creds");
-      localStorage.removeItem("satranc_game");
+      localStorage.removeItem("satranc_user"); localStorage.removeItem("satranc_creds"); localStorage.removeItem("satranc_game");
       currentUser = null; savedCreds = null; gameId = null; myColor = null;
       document.getElementById("authOverlay").style.display = "flex";
     }
@@ -430,7 +518,7 @@
       if (!currentUser) return;
       document.getElementById("meName").textContent = currentUser.username;
       document.getElementById("meElo").textContent = currentUser.elo;
-      document.getElementById("meStats").textContent = `(${currentUser.wins}G / ${currentUser.losses}M)`;
+      document.getElementById("meStats").textContent = `${currentUser.wins} Galibiyet • ${currentUser.losses} Mağlubiyet`;
     }
 
     function pickTc(tc, btn) {
@@ -441,7 +529,7 @@
 
     function pickBot(lvl, btn) {
       selectedBot = lvl;
-      document.querySelectorAll(".bot-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".bot-card").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
     }
 
@@ -450,7 +538,6 @@
       return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     }
 
-    // FULL CLIENT-SIDE CHESS RULES (matches Chess.com: check safety, castling, en passant!)
     const isW = p => p && p === p.toUpperCase();
     const isB = p => p && p === p.toLowerCase();
     const belongs = (p, c) => p && (c === "w" ? isW(p) : isB(p));
@@ -459,8 +546,7 @@
     function toggleFlip() { manualFlip = !manualFlip; renderBoard(); }
 
     function isAttacked(board, tr, tc, byColor) {
-      const pawn = byColor === "w" ? "P" : "p";
-      const pr = byColor === "w" ? tr + 1 : tr - 1;
+      const pawn = byColor === "w" ? "P" : "p", pr = byColor === "w" ? tr + 1 : tr - 1;
       if (pr >= 0 && pr < 8) {
         if (tc - 1 >= 0 && board[pr][tc - 1] === pawn) return true;
         if (tc + 1 < 8 && board[pr][tc + 1] === pawn) return true;
@@ -471,9 +557,8 @@
         if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === knight) return true;
       }
       const king = byColor === "w" ? "K" : "k";
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++)
         if ((dr || dc) && tr+dr >= 0 && tr+dr < 8 && tc+dc >= 0 && tc+dc < 8 && board[tr+dr][tc+dc] === king) return true;
-      }
       const rq = byColor === "w" ? ["R","Q"] : ["r","q"];
       for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
         let nr = tr + dr, nc = tc + dc;
@@ -501,8 +586,7 @@
     }
 
     function applyLocalBoardMove(board, fr, fc, tr, tc, ep) {
-      const nb = board.map(r => r.slice());
-      const p = nb[fr][fc];
+      const nb = board.map(r => r.slice()), p = nb[fr][fc];
       if (p.toLowerCase() === "p" && ep && tr === ep[0] && tc === ep[1] && !nb[tr][tc]) nb[fr][tc] = "";
       if (p.toLowerCase() === "k" && Math.abs(tc - fc) === 2) {
         if (tc === 6) { nb[tr][5] = nb[tr][7]; nb[tr][7] = ""; }
@@ -525,11 +609,9 @@
           raw.push([r+dir, c]);
           if (r === sr && !board[r+2*dir][c]) raw.push([r+2*dir, c]);
         }
-        for (const dc of [-1, 1]) {
-          if (inB(r+dir, c+dc)) {
-            if (belongs(board[r+dir][c+dc], enemy)) raw.push([r+dir, c+dc]);
-            else if (ep && ep[0] === r+dir && ep[1] === c+dc) raw.push([r+dir, c+dc]);
-          }
+        for (const dc of [-1, 1]) if (inB(r+dir, c+dc)) {
+          if (belongs(board[r+dir][c+dc], enemy)) raw.push([r+dir, c+dc]);
+          else if (ep && ep[0] === r+dir && ep[1] === c+dc) raw.push([r+dir, c+dc]);
         }
       } else if (t === "n") {
         for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])
@@ -558,24 +640,17 @@
       return raw.filter(([tr, tc]) => !inCheck(applyLocalBoardMove(board, r, c, tr, tc, ep), color));
     }
 
-    // Crisp 135ms Chess.com slide (used ONLY for click-to-move and opponent/bot moves — drag-drop is 0ms instant!)
     function slidePiece(piece, fr, fc, tr, tc) {
       if (!piece || !PIECE_SVG[piece]) return;
-      const rect = boardShell.getBoundingClientRect();
-      const sq = rect.width / 8, flip = isFlipped();
-      const fi = flip ? 7 - fr : fr, fj = flip ? 7 - fc : fc;
-      const ti = flip ? 7 - tr : tr, tj = flip ? 7 - tc : tc;
+      const rect = boardShell.getBoundingClientRect(), sq = rect.width / 8, flip = isFlipped();
+      const fi = flip ? 7 - fr : fr, fj = flip ? 7 - fc : fc, ti = flip ? 7 - tr : tr, tj = flip ? 7 - tc : tc;
       const sx = rect.left + fj * sq + sq * 0.04, sy = rect.top + fi * sq + sq * 0.04;
       const ex = rect.left + tj * sq + sq * 0.04, ey = rect.top + ti * sq + sq * 0.04;
-
       const flyer = document.createElement("div");
       flyer.style.cssText = `position:fixed;left:0;top:0;width:${sq*0.92}px;height:${sq*0.92}px;pointer-events:none;z-index:9998;will-change:transform;transform:translate3d(${sx}px,${sy}px,0);`;
-      flyer.innerHTML = PIECE_SVG[piece];
-      document.body.appendChild(flyer);
-
+      flyer.innerHTML = PIECE_SVG[piece]; document.body.appendChild(flyer);
       const destPiece = document.querySelector(`.sq[data-r="${tr}"][data-c="${tc}"] .piece`);
       if (destPiece) destPiece.style.visibility = "hidden";
-
       requestAnimationFrame(() => requestAnimationFrame(() => {
         flyer.style.transition = "transform 135ms cubic-bezier(0.2, 0.8, 0.2, 1)";
         flyer.style.transform = `translate3d(${ex}px,${ey}px,0)`;
@@ -593,8 +668,7 @@
     }
 
     function renderBoard() {
-      const grid = document.getElementById("boardGrid");
-      const flip = isFlipped(), files = "abcdefgh";
+      const grid = document.getElementById("boardGrid"), flip = isFlipped(), files = "abcdefgh";
       grid.innerHTML = "";
       for (let i = 0; i < 8; i++) {
         for (let j = 0; j < 8; j++) {
@@ -637,8 +711,7 @@
       document.getElementById("botAvatar").className = "avatar " + (topIsWhite ? "black" : "white");
       document.getElementById("botAvatar").textContent = topIsWhite ? "♚" : "♔";
 
-      const topMs = topIsWhite ? state.white_ms : state.black_ms;
-      const botMs = topIsWhite ? state.black_ms : state.white_ms;
+      const topMs = topIsWhite ? state.white_ms : state.black_ms, botMs = topIsWhite ? state.black_ms : state.white_ms;
       const topClock = document.getElementById("topClock"), botClock = document.getElementById("botClock");
       topClock.textContent = fmtClock(topMs); botClock.textContent = fmtClock(botMs);
       const isTopTurn = state.status === "active" && ((state.turn === "w") === topIsWhite);
@@ -688,9 +761,7 @@
         const j = Math.floor((x / rect.width) * 8), i = Math.floor((y / rect.height) * 8);
         const flip = isFlipped(), tr = flip ? 7 - i : i, tc = flip ? 7 - j : j;
         if ((tr !== from.r || tc !== from.c) && legalTargets.some(([lr, lc]) => lr === tr && lc === tc)) {
-          // 0ms INSTANT DROP — exactly like Chess.com!
-          submitMove(from.r, from.c, tr, tc, false);
-          return;
+          submitMove(from.r, from.c, tr, tc, false); return;
         }
       }
       renderBoard();
@@ -698,50 +769,34 @@
 
     function onSquareClick(r, c) {
       if (!gameId || state.status !== "active" || !myColor || state.turn !== myColor || movePending) return;
-      if (selected && legalTargets.some(([lr, lc]) => lr === r && lc === c)) {
-        // Snappy 135ms Chess.com slide on click-to-move!
-        submitMove(selected.r, selected.c, r, c, true);
-        return;
-      }
+      if (selected && legalTargets.some(([lr, lc]) => lr === r && lc === c)) { submitMove(selected.r, selected.c, r, c, true); return; }
       if (canControl(r, c)) { selected = { r, c }; legalTargets = getLegalMoves(state.board, r, c); renderBoard(); }
       else { selected = null; legalTargets = []; renderBoard(); }
     }
 
     async function submitMove(fr, fc, tr, tc, shouldSlide) {
       const movedPiece = state.board[fr][fc];
-      const prevBoard = state.board.map(r => r.slice());
-      const prevLast = state.last_move;
-      const prevTurn = state.turn;
-
-      // OPTIMISTIC 0ms UI UPDATE (Zero network lag!)
+      const prevBoard = state.board.map(r => r.slice()), prevLast = state.last_move, prevTurn = state.turn;
       selected = null; legalTargets = [];
       state.board = applyLocalBoardMove(state.board, fr, fc, tr, tc, state.en_passant);
       state.last_move = { fr, fc, tr, tc };
       state.turn = opp(myColor);
       state.in_check = inCheck(state.board, state.turn) ? state.turn : null;
-      lastMoveCount += 1;
-      movePending = true;
+      lastMoveCount += 1; movePending = true;
       renderBoard();
       if (shouldSlide) slidePiece(movedPiece, fr, fc, tr, tc);
 
       try {
         const res = await api(`/chess/game/${gameId}/move`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ color: myColor, fr, fc, tr, tc }),
         });
-        state = res;
-        lastMoveCount = state.moves.length;
-        movePending = false;
-        updateStatusText();
-        renderBoard();
+        state = res; lastMoveCount = state.moves.length; movePending = false;
+        updateStatusText(); renderBoard();
       } catch (e) {
-        // Rollback on server error
         state.board = prevBoard; state.last_move = prevLast; state.turn = prevTurn;
-        lastMoveCount = Math.max(0, lastMoveCount - 1);
-        movePending = false;
-        toast(e.message);
-        renderBoard();
+        lastMoveCount = Math.max(0, lastMoveCount - 1); movePending = false;
+        toast(e.message); renderBoard();
       }
     }
 
@@ -756,6 +811,7 @@
       const postRow = document.getElementById("postGameRow");
       if (state.status === "finished") {
         const reasonTxt = { sah_mat: "Şah Mat", pat: "Pat", teslim: "Teslim", sure_bitti: "Süre Bitti", berabere: "Berabere" }[state.reason] || "";
+        box.style.color = "#81b64c";
         box.textContent = state.winner === "Berabere"
           ? `Oyun Berabere! (${reasonTxt})`
           : `Oyun Bitti (${reasonTxt}) • Kazanan: ${state.winner} (+${state.elo_delta || 0} ELO)`;
@@ -763,7 +819,8 @@
         document.getElementById("btnRematch").style.display = isBot ? "none" : "block";
       } else if (state.status === "active") {
         const role = myColor === "w" ? "Beyaz (♔)" : myColor === "b" ? "Siyah (♚)" : "İzleyici";
-        box.textContent = `${state.time_control} dk • Sen: ${role} • Sıra: ${state.turn === "w" ? state.white : state.black}`;
+        box.style.color = "#e2e0dc";
+        box.textContent = `${isBot ? "🤖 Bot Maçı" : "⚔️ Online Maç"} (${state.time_control} dk)\nSen: ${role} • Sıra: ${state.turn === "w" ? state.white : state.black}`;
         postRow.style.display = "none";
       }
 
@@ -853,55 +910,70 @@
 
     async function playBot() {
       if (!currentUser) return;
+      const btnPlay = document.getElementById("btnPlay"), box = document.getElementById("statusBox");
+      ticket = null;
+      document.getElementById("btnCancel").style.display = "none";
+      btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul";
+      box.style.color = "#e2e0dc"; box.textContent = "🤖 Bot maçı başlatılıyor...";
       try {
         const g = await api("/chess/bot", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ nick: currentUser.username, level: selectedBot, time_control: selectedTc }),
         });
         ticket = null; gameId = g.game_id; myColor = "w"; manualFlip = false;
         state = g; lastMoveCount = 0; saveActiveGame();
-        document.getElementById("btnCancel").style.display = "none";
         updateStatusText(); renderBoard();
         toast(`${g.black} ile maç başladı!`);
-      } catch (e) { toast(e.message); }
+      } catch (e) { box.style.color = "#ff6b6b"; box.textContent = e.message; toast(e.message); }
     }
 
     async function findMatch() {
-      if (!currentUser) return;
+      if (!currentUser) { document.getElementById("authOverlay").style.display = "flex"; return; }
+      const btnPlay = document.getElementById("btnPlay"), btnCancel = document.getElementById("btnCancel"), box = document.getElementById("statusBox");
+      gameId = null; myColor = null; saveActiveGame();
+      state.status = "searching";
+      btnPlay.disabled = true; btnPlay.textContent = `⏳ ${selectedTc} dk Rakip Aranıyor...`;
+      btnCancel.style.display = "block";
+      box.style.color = "#f59e0b"; box.textContent = `🔍 ${selectedTc} dk için rakip aranıyor...`;
+
       try {
         const data = await api("/chess/matchmake", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ nick: currentUser.username, time_control: selectedTc }),
         });
         if (data.status === "matched") {
           ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; saveActiveGame();
-          document.getElementById("btnCancel").style.display = "none";
+          btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul"; btnCancel.style.display = "none";
+          box.style.color = "#81b64c"; box.textContent = `Eşleşildi! Rakip: ${data.opponent}`;
           toast(`Eşleşildi! Rakip: ${data.opponent}`);
           await pollLoop();
         } else {
-          ticket = data.ticket; gameId = null; myColor = null; saveActiveGame();
-          document.getElementById("btnCancel").style.display = "block";
-          document.getElementById("statusBox").textContent = `${selectedTc} dk için rakip aranıyor...`;
+          ticket = data.ticket;
+          box.style.color = "#f59e0b";
+          box.textContent = `🔍 ${selectedTc} dk için rakip aranıyor... (Başka biri tıklayınca başlar)`;
         }
-      } catch (e) { toast(e.message); }
+      } catch (e) {
+        ticket = null; state.status = "idle";
+        btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul"; btnCancel.style.display = "none";
+        box.style.color = "#ff6b6b"; box.textContent = e.message; toast(e.message);
+      }
     }
 
     async function cancelMatch() {
-      if (!ticket) return;
-      try { await api("/chess/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket }) }); } catch {}
-      ticket = null;
+      const t = ticket; ticket = null; state.status = "idle";
+      const btnPlay = document.getElementById("btnPlay");
+      btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul";
       document.getElementById("btnCancel").style.display = "none";
-      document.getElementById("statusBox").textContent = "Eşleşme iptal edildi.";
+      const box = document.getElementById("statusBox");
+      box.style.color = "#e2e0dc"; box.textContent = "Eşleşme iptal edildi.";
+      if (t) { try { await api("/chess/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: t }) }); } catch {} }
     }
 
     async function resignGame() {
       if (!gameId || !myColor) return;
       try {
         state = await api(`/chess/game/${gameId}/resign`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ color: myColor }),
         });
         updateStatusText(); renderBoard();
@@ -914,16 +986,22 @@
       slowTick++;
       try {
         if (ticket) {
-          const data = await api(`/chess/matchmake?ticket=${encodeURIComponent(ticket)}`);
-          if (data.status === "matched") {
+          const curTicket = ticket;
+          const data = await api(`/chess/matchmake?ticket=${encodeURIComponent(curTicket)}`);
+          if (data.status === "matched" && ticket === curTicket) {
             ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; saveActiveGame();
+            const btnPlay = document.getElementById("btnPlay");
+            btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul";
             document.getElementById("btnCancel").style.display = "none";
+            document.getElementById("statusBox").style.color = "#e2e0dc";
             toast(`Eşleşildi! Rakip: ${data.opponent}`);
           }
         }
         if (gameId && !dragging && !movePending) {
+          const reqGid = gameId;
           try {
-            const g = await api(`/chess/game/${gameId}`);
+            const g = await api(`/chess/game/${reqGid}`);
+            if (gameId !== reqGid) return;
             if (g.rematch_game_id && g.rematch_game_id !== gameId && myColor) {
               gameId = g.rematch_game_id; myColor = myColor === "w" ? "b" : "w"; lastMoveCount = 0; saveActiveGame();
               toast("Rakip tekrar oynamayı kabul etti! Yeni maç başladı.");
@@ -946,33 +1024,27 @@
               }
             }
           } catch {
-            // Game vanished after server reboot
-            gameId = null; myColor = null; saveActiveGame();
+            if (gameId === reqGid) { gameId = null; myColor = null; saveActiveGame(); }
           }
         }
 
-        // Update profile/health/leaderboard every ~3 ticks (~1.2s) to keep moves blazing fast
         if (slowTick % 3 === 1) {
           try {
             const prof = await api(`/auth/profile?username=${encodeURIComponent(currentUser.username)}`);
-            currentUser = prof;
-            localStorage.setItem("satranc_user", JSON.stringify(currentUser));
+            currentUser = prof; localStorage.setItem("satranc_user", JSON.stringify(currentUser));
             updateProfileUI();
           } catch {
-            // Silently restore session if Render just restarted (NEVER kick user out on F5!)
             if (savedCreds) {
               try {
                 const res = await api("/auth/session", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
+                  method: "POST", headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
                     username: savedCreds.username, password: savedCreds.password,
                     elo: currentUser.elo ?? 100, wins: currentUser.wins ?? 0,
                     losses: currentUser.losses ?? 0, draws: currentUser.draws ?? 0,
                   }),
                 });
-                currentUser = res.user;
-                localStorage.setItem("satranc_user", JSON.stringify(currentUser));
+                currentUser = res.user; localStorage.setItem("satranc_user", JSON.stringify(currentUser));
                 updateProfileUI();
               } catch {}
             }
@@ -991,26 +1063,22 @@
             <div class="lb-row">
               <span><strong>#${idx+1} ${esc(p.username)}</strong> (${p.wins}G/${p.losses}M)</span>
               <span style="color:var(--green);font-weight:800;">${p.elo}</span>
-            </div>`).join("") : '<div style="color:var(--muted);font-size:0.8rem;">Henüz oyuncu yok.</div>';
+            </div>`).join("") : '<div style="color:var(--muted);font-size:0.82rem;">Henüz oyuncu yok.</div>';
         }
       } catch {}
     }
 
     function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
 
-    // Restore session & active game immediately on F5
     try {
       const saved = JSON.parse(localStorage.getItem("satranc_user") || "null");
       const creds = JSON.parse(localStorage.getItem("satranc_creds") || "null");
       const ag = JSON.parse(localStorage.getItem("satranc_game") || "null");
       if (saved && saved.username) {
-        currentUser = saved;
-        savedCreds = creds;
+        currentUser = saved; savedCreds = creds;
         document.getElementById("authOverlay").style.display = "none";
         updateProfileUI();
-        if (ag && ag.gameId && ag.myColor) {
-          gameId = ag.gameId; myColor = ag.myColor;
-        }
+        if (ag && ag.gameId && ag.myColor) { gameId = ag.gameId; myColor = ag.myColor; }
       }
     } catch {}
 
