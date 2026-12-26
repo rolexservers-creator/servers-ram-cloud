@@ -1032,7 +1032,7 @@
     let authMode = "login", currentUser = null, savedCreds = null;
     let selectedTc = "5", selectedBot = "medium";
     let ticket = null, gameId = null, myColor = null, manualFlip = false;
-    let selected = null, legalTargets = [], movePending = false;
+    let selected = null, legalTargets = [], movePending = false, moveSeq = 0;
     let state = {
       board: INIT_BOARD.map(r => r.slice()), turn: "w", white: "Beyaz", black: "Siyah",
       white_elo: 100, black_elo: 100, white_ms: 300000, black_ms: 300000,
@@ -1900,7 +1900,8 @@
       };
       state.turn = opp(myColor);
       state.in_check = inCheck(state.board, state.turn) ? state.turn : null;
-      lastMoveCount += 1; movePending = true;
+      lastMoveCount += 1; movePending = true; moveSeq += 1;
+      const mySeq = moveSeq;
       renderBoard();
       if (shouldSlide) animateMoveRich(state.last_move);
       playMoveSound(state.last_move, state.in_check, state.status);
@@ -1910,11 +1911,22 @@
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ color: myColor, fr, fc, tr, tc, promo, is_premove: isPremove }),
         });
+        if (moveSeq !== mySeq) return;
         const wasActive = state.status === "active";
-        state = res; lastMoveCount = state.moves.length; movePending = false;
+        const prevLen = lastMoveCount;
+        state = res;
+        lastMoveCount = state.moves.length;
+        movePending = false;
         if (wasActive && state.status === "finished") playChessSound("end");
-        updateStatusText(); renderBoard();
+        updateStatusText();
+        // Only redraw board if status/move count differs from our optimistic state (zero flicker!)
+        if (state.status !== "active" || state.moves.length !== prevLen) {
+          renderBoard();
+        } else {
+          renderBarsAndMoves();
+        }
       } catch (e) {
+        if (moveSeq !== mySeq) return;
         state.board = prevBoard; state.last_move = prevLast; state.turn = prevTurn;
         lastMoveCount = Math.max(0, lastMoveCount - 1); movePending = false;
         toast(e.message); renderBoard();
@@ -2383,24 +2395,28 @@
         }
         if (gameId && !(ptrDown && ptrDown.isDragging) && !movePending && !pendingPromo) {
           const reqGid = gameId;
+          const reqSeq = moveSeq;
           try {
             const g = await api(`/chess/game/${reqGid}`);
-            if (gameId !== reqGid) return;
+            // Drop stale poll response if a move was started/made while this GET was in flight!
+            if (gameId !== reqGid || movePending || reqSeq !== moveSeq || (ptrDown && ptrDown.isDragging)) return;
+            if (g.moves.length < lastMoveCount) return;
             if (g.rematch_game_id && g.rematch_game_id !== gameId && myColor) {
               if (reviewMode) exitAnalysis();
               resultCardDismissedFor = null;
+              moveSeq += 1;
               gameId = g.rematch_game_id; myColor = myColor === "w" ? "b" : "w"; lastMoveCount = 0; premove = null; saveActiveGame();
               playChessSound("start");
               toast("Rakip tekrar oynamayı kabul etti! Yeni maç başladı.");
               const ng = await api(`/chess/game/${gameId}`);
               state = ng; updateStatusText(); renderBoard();
             } else {
-              const changed = g.moves.length !== lastMoveCount || g.status !== state.status;
               const hadNewMove = g.moves.length > lastMoveCount && g.last_move;
+              const statusChanged = g.status !== state.status;
               const prevStatus = state.status;
               state = g;
               updateStatusText();
-              if (changed) {
+              if (hadNewMove || statusChanged) {
                 lastMoveCount = g.moves.length;
                 renderBoard();
                 if (hadNewMove) {
