@@ -228,7 +228,7 @@
 
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-title">♟️ Servers Satranç</div>
+        <div class="brand-title">♟️ Servers Satranç <span id="apiDot" style="font-size:0.72rem;padding:2px 7px;border-radius:99px;background:#1f1e1b;border:1px solid #3c3a37;color:#9b9995;margin-left:4px;">●</span></div>
         <button class="btn secondary" style="width:auto;padding:5px 10px;" onclick="logout()">Çıkış</button>
       </div>
 
@@ -245,20 +245,18 @@
       </div>
 
       <button id="btnPlay" class="btn" onclick="findMatch()">Oyna — Rakip Bul</button>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-        <select id="botLevel" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:0.82rem;font-weight:700;">
-          <option value="easy">🤖 Kolay (250)</option>
-          <option value="medium" selected>🤖 Orta (600)</option>
-          <option value="hard">🤖 Zor (1200)</option>
-        </select>
-        <button class="btn secondary" onclick="playBot()">Botla Oyna</button>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+        <button class="tc-btn bot-btn" data-lvl="easy" onclick="pickBot('easy', this)">🤖 Kolay<br>250</button>
+        <button class="tc-btn bot-btn active" data-lvl="medium" onclick="pickBot('medium', this)">🤖 Orta<br>600</button>
+        <button class="tc-btn bot-btn" data-lvl="hard" onclick="pickBot('hard', this)">🤖 Zor<br>1200</button>
       </div>
+      <button class="btn secondary" onclick="playBot()">🤖 Seçili Botla Oyna</button>
       <button id="btnCancel" class="btn secondary" style="display:none" onclick="cancelMatch()">Eşleşmeyi İptal Et</button>
       <div id="statusBox" class="status-box">Süre seç ve "Oyna — Rakip Bul" butonuna bas.</div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <button class="btn secondary" onclick="toggleFlip()">Tahtayı Çevir</button>
-        <button id="btnResign" class="btn danger" style="display:none" onclick="resignGame()">Teslim Ol</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn secondary" style="flex:1" onclick="toggleFlip()">Tahtayı Çevir</button>
+        <button id="btnResign" class="btn danger" style="display:none;flex:1" onclick="resignGame()">Teslim Ol</button>
       </div>
 
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Hamleler</div>
@@ -594,9 +592,16 @@
       }
     }
 
+    let selectedBot = "medium";
+    function pickBot(lvl, btn) {
+      selectedBot = lvl;
+      document.querySelectorAll(".bot-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
     async function playBot() {
       if (!currentUser) return;
-      const level = document.getElementById("botLevel").value;
+      const level = selectedBot;
       try {
         const g = await api("/chess/bot", {
           method: "POST",
@@ -692,6 +697,13 @@
             logout();
             return;
           }
+        }
+        const h = await fetch("/health").then(r => r.json()).catch(() => null);
+        const dot = document.getElementById("apiDot");
+        if (dot && h) {
+          dot.textContent = h.cmd_online ? "● Çevrimiçi" : "● Çevrimdışı";
+          dot.style.color = h.cmd_online ? "#81b64c" : "#ef4444";
+          dot.style.borderColor = h.cmd_online ? "#81b64c" : "#ef4444";
         }
         const lb = await api("/leaderboard");
         const lbBox = document.getElementById("lbBox");

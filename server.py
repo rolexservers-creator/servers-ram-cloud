@@ -732,30 +732,6 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, self.server.accounts.export_state())
             return
 
-        if not self.server.is_cmd_online():
-            if path == "/" or path == "/index.html":
-                offline_html = (
-                    "<!DOCTYPE html><html lang='tr'><head><meta charset='UTF-8'>"
-                    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    "<title>Servers Satranç — Kapali</title>"
-                    "<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;"
-                    "background:#1e1d1b;color:#f3f3f3;font-family:sans-serif;text-align:center}"
-                    ".box{background:#262522;border:1px solid #3c3a37;padding:32px 40px;border-radius:12px}"
-                    "h1{color:#ef4444;margin:0 0 10px}p{color:#9b9995;margin:0}</style></head>"
-                    "<body><div class='box'><h1>Site Kapali</h1>"
-                    "<p>Sunucu sahibi CMD penceresini kapatti. Tekrar acildiginda site aktif olacaktir.</p>"
-                    "</div></body></html>"
-                ).encode("utf-8")
-                self.send_response(HTTPStatus.SERVICE_UNAVAILABLE)
-                self._send_cors_headers()
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(offline_html)))
-                self.end_headers()
-                self.wfile.write(offline_html)
-                return
-            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Site kapali (CMD acik degil)"})
-            return
-
         if path == "/" or path == "/index.html":
             base_dir = os.path.dirname(os.path.abspath(__file__))
             index_path = os.path.join(base_dir, "web", "index.html")
@@ -840,10 +816,6 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"synced": True, "version": self.server.accounts.version})
             return
 
-        if not self.server.is_cmd_online():
-            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Site kapali (CMD acik degil)"})
-            return
-
         if not self._check_auth(query):
             self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing API key"})
             return
@@ -851,6 +823,10 @@ class RamCloudHandler(BaseHTTPRequestHandler):
         body = self._read_json_body()
         if body is None:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON"})
+            return
+
+        if path in ("/chess/matchmake", "/chess/bot") and not self.server.is_cmd_online():
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Eşleşme bulunamıyor — sunucu API key çevrimdışı"})
             return
 
         if path == "/auth/register":
