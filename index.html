@@ -23,7 +23,36 @@
       --danger: #ca3431;
       --amber: #f59e0b;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      scrollbar-width: thin;
+      scrollbar-color: #4a4843 transparent;
+    }
+    *::-webkit-scrollbar { width: 6px; height: 6px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb {
+      background: #4a4843;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    *::-webkit-scrollbar-thumb:hover { background: var(--green); }
+    body.is-mobile * { scrollbar-width: none; }
+    body.is-mobile *::-webkit-scrollbar { display: none; }
+    body.is-mobile .bot-list,
+    body.is-mobile .moves-panel,
+    body.is-mobile .lb-box,
+    body.is-mobile .chat-msgs,
+    body.is-mobile .rv-moves-list {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    body.is-mobile .bot-list {
+      max-height: none !important;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    body.is-mobile .bot-card:last-child { grid-column: span 2; }
     html, body {
       height: 100%;
       background: var(--bg);
@@ -148,11 +177,12 @@
     .tc-btn:hover { color: #fff; border-color: #5a5751; }
     .tc-btn.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.22); }
 
-    .bot-list { display: flex; flex-direction: column; gap: 7px; }
+    .bot-list { display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
     .bot-card {
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
       background: var(--panel); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 8px; padding: 10px 12px; font-size: 0.86rem; font-weight: 700; cursor: pointer;
+      border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
     }
     .bot-card:hover { color: #fff; border-color: #5a5751; }
     .bot-card.active { border-color: var(--green); color: #fff; background: rgba(129,182,76,0.2); }
