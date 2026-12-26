@@ -14,11 +14,12 @@
       --muted: #9b9995;
       --green: #81b64c;
       --green-hover: #95cc5c;
-      --sq-light: #ebecd0;
-      --sq-dark: #739552;
-      --sq-last-light: #f5f682;
-      --sq-last-dark: #b9ca43;
-      --sq-sel: #f6f669;
+      --sq-light: #eeeed2;
+      --sq-dark: #769656;
+      --sq-last-light: #f6f669;
+      --sq-last-dark: #baca44;
+      --sq-sel-light: #f6f669;
+      --sq-sel-dark: #baca44;
       --danger: #ca3431;
       --amber: #f59e0b;
     }
@@ -30,6 +31,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       overflow-x: hidden;
     }
+    body.grabbing-cursor, body.grabbing-cursor * { cursor: grabbing !important; }
 
     /* AUTH OVERLAY */
     #authOverlay {
@@ -162,35 +164,95 @@
 
     .board-shell {
       position: relative;
-      width: min(80vh, 92vw, 640px); height: min(80vh, 92vw, 640px);
-      border-radius: 8px; overflow: hidden;
+      width: min(80vh, 92vw, 640px);
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      overflow: hidden;
       box-shadow: 0 16px 44px rgba(0,0,0,0.55);
-      user-select: none; touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+      touch-action: none;
     }
     .board-grid {
       display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
       width: 100%; height: 100%;
     }
-    .sq { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    .sq {
+      position: relative; width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      -webkit-user-drag: none;
+    }
     .sq.light { background: var(--sq-light); }
     .sq.dark { background: var(--sq-dark); }
-    .sq.last.light { background: var(--sq-last-light); }
-    .sq.last.dark { background: var(--sq-last-dark); }
-    .sq.sel { background: var(--sq-sel) !important; }
-    .sq.in-check { background: radial-gradient(circle, #ff4b4b 0%, #c81e1e 68%, #7a0c0c 100%) !important; }
-    .coord-rank { position: absolute; top: 3px; left: 4px; font-size: 11px; font-weight: 700; pointer-events: none; }
-    .coord-file { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: 700; pointer-events: none; }
+    .sq.last.light, .sq.sel.light { background: var(--sq-last-light); }
+    .sq.last.dark, .sq.sel.dark { background: var(--sq-last-dark); }
+    .sq.drag-hover { box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.65); z-index: 4; }
+    .sq.in-check::before {
+      content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(circle, rgba(255, 0, 0, 0.88) 0%, rgba(231, 0, 0, 0.58) 48%, rgba(169, 0, 0, 0) 82%);
+    }
+    .sq-mark {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    }
+    .sq-premove {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: rgba(244, 42, 50, 0.45);
+    }
+    .coord-rank { position: absolute; top: 3px; left: 4px; font-size: 11px; font-weight: 700; pointer-events: none; z-index: 2; }
+    .coord-file { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: 700; pointer-events: none; z-index: 2; }
     .sq.light .coord-rank, .sq.light .coord-file { color: var(--sq-dark); }
     .sq.dark .coord-rank, .sq.dark .coord-file { color: var(--sq-light); }
-    .hint-dot { width: 28%; height: 28%; border-radius: 50%; background: rgba(0,0,0,0.22); pointer-events: none; z-index: 2; }
-    .hint-ring { position: absolute; inset: 4px; border-radius: 50%; border: 6px solid rgba(0,0,0,0.22); pointer-events: none; z-index: 2; }
-    .piece { width: 92%; height: 92%; cursor: grab; z-index: 3; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.24)); }
-    .piece:active { cursor: grabbing; }
+    .hint-dot {
+      width: 32%; height: 32%; border-radius: 50%;
+      background: rgba(0, 0, 0, 0.14);
+      pointer-events: none; z-index: 2;
+    }
+    .hint-ring {
+      position: absolute; width: 86%; height: 86%; border-radius: 50%;
+      border: 6px solid rgba(0, 0, 0, 0.14);
+      pointer-events: none; z-index: 2;
+    }
+    .piece {
+      width: 94%; height: 94%; z-index: 3;
+      will-change: transform;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      filter: drop-shadow(0 1px 1px rgba(0,0,0,0.22));
+    }
+    .sq.playable { cursor: grab; }
     .piece.dragging-hidden { opacity: 0; }
+    #arrowSvg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 20;
+    }
+    #promoBackdrop {
+      position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35);
+      display: none; z-index: 28;
+    }
+    #promoMenu {
+      position: absolute; width: 12.5%;
+      background: #ffffff; border-radius: 6px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+      display: none; flex-direction: column; overflow: hidden;
+      z-index: 30;
+    }
+    .promo-opt {
+      width: 100%; aspect-ratio: 1 / 1;
+      display: flex; align-items: center; justify-content: center;
+      background: #ffffff; border: none; cursor: pointer; padding: 6%;
+      transition: background 0.1s;
+    }
+    .promo-opt:hover { background: #e8e8e8; }
+    .promo-cancel {
+      width: 100%; height: 28px; border: none; background: #e6e6e6; color: #333;
+      font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+    .promo-cancel:hover { background: #d4d4d4; color: #111; }
     #dragGhost {
       position: fixed; top: 0; left: 0; width: 84px; height: 84px;
-      pointer-events: none; z-index: 9999; display: none; will-change: transform;
-      filter: drop-shadow(0 10px 16px rgba(0,0,0,0.45));
+      pointer-events: none; z-index: 1000; display: none; will-change: transform;
+      filter: drop-shadow(0 12px 18px rgba(0,0,0,0.42));
     }
 
     input {
@@ -348,6 +410,9 @@
 
       <div id="boardShell" class="board-shell">
         <div id="boardGrid" class="board-grid"></div>
+        <svg id="arrowSvg" viewBox="0 0 800 800" preserveAspectRatio="none"></svg>
+        <div id="promoBackdrop" onclick="cancelPromotion()"></div>
+        <div id="promoMenu"></div>
       </div>
 
       <div class="player-bar">
@@ -452,9 +517,69 @@
       castling: { wK: true, wQ: true, bK: true, bQ: true }, en_passant: null, in_check: null,
       moves: [], chat: [], status: "idle", winner: null, last_move: null
     };
-    let lastMoveCount = 0, dragging = null, dragX = 0, dragY = 0, dragRaf = null;
+    let lastMoveCount = 0;
+    let ptrDown = null, dragX = 0, dragY = 0, dragRaf = null, hoverSq = null;
+    let rmbStart = null;
+    let rightMarks = new Map(); // "r,c" -> color
+    let arrows = [];            // [{ fr, fc, tr, tc, color }]
+    let premove = null;         // { fr, fc, tr, tc }
+    let pendingPromo = null;    // { fr, fc, tr, tc, shouldSlide }
     const dragGhost = document.getElementById("dragGhost");
     const boardShell = document.getElementById("boardShell");
+
+    // --- WEB AUDIO API REALISTIC WOODEN CHESS SOUNDS ---
+    let audioCtx = null;
+    function unlockAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch {}
+    }
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+
+    function woodTap(delay = 0, freq = 195, gainAmt = 0.24, noiseGain = 0.16, dur = 0.055) {
+      if (!audioCtx) return;
+      try {
+        const t = audioCtx.currentTime + delay;
+        // Woody body resonance
+        const osc = audioCtx.createOscillator();
+        const og = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.42, t + dur);
+        og.gain.setValueAtTime(gainAmt, t);
+        og.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.01);
+        osc.connect(og); og.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + dur + 0.015);
+
+        // Short filtered noise burst (wooden click attack)
+        const bufSize = Math.floor(audioCtx.sampleRate * 0.03);
+        const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.25));
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buf;
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = "bandpass"; filt.frequency.value = freq * 4.2; filt.Q.value = 1.4;
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(noiseGain, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+        noise.connect(filt); filt.connect(ng); ng.connect(audioCtx.destination);
+        noise.start(t);
+      } catch {}
+    }
+
+    function playChessSound(kind) {
+      unlockAudio();
+      if (!audioCtx) return;
+      if (kind === "move") woodTap(0, 210, 0.22, 0.14, 0.05);
+      else if (kind === "capture") woodTap(0, 145, 0.32, 0.26, 0.075);
+      else if (kind === "castle") { woodTap(0, 200, 0.22, 0.14, 0.048); woodTap(0.075, 175, 0.24, 0.15, 0.05); }
+      else if (kind === "check") { woodTap(0, 340, 0.26, 0.18, 0.07); woodTap(0.03, 520, 0.14, 0.05, 0.09); }
+      else if (kind === "promote") { woodTap(0, 280, 0.2, 0.1, 0.06); woodTap(0.06, 420, 0.22, 0.08, 0.1); }
+      else if (kind === "start") { woodTap(0, 260, 0.18, 0.08, 0.06); woodTap(0.08, 330, 0.2, 0.08, 0.09); }
+      else if (kind === "end") { woodTap(0, 320, 0.2, 0.08, 0.08); woodTap(0.11, 220, 0.22, 0.08, 0.14); }
+    }
 
     function toast(msg) {
       const el = document.getElementById("toast");
@@ -639,7 +764,7 @@
       return false;
     }
 
-    function applyLocalBoardMove(board, fr, fc, tr, tc, ep) {
+    function applyLocalBoardMove(board, fr, fc, tr, tc, ep, promo = "q") {
       const nb = board.map(r => r.slice()), p = nb[fr][fc];
       if (p.toLowerCase() === "p" && ep && tr === ep[0] && tc === ep[1] && !nb[tr][tc]) nb[fr][tc] = "";
       if (p.toLowerCase() === "k" && Math.abs(tc - fc) === 2) {
@@ -647,9 +772,40 @@
         else if (tc === 2) { nb[tr][3] = nb[tr][0]; nb[tr][0] = ""; }
       }
       nb[tr][tc] = p; nb[fr][fc] = "";
-      if (p === "P" && tr === 0) nb[tr][tc] = "Q";
-      if (p === "p" && tr === 7) nb[tr][tc] = "q";
+      const pc = (promo || "q").toLowerCase();
+      if (p === "P" && tr === 0) nb[tr][tc] = pc.toUpperCase();
+      if (p === "p" && tr === 7) nb[tr][tc] = pc;
       return nb;
+    }
+
+    // Pseudo-legal moves for Premove selection while waiting for opponent
+    function getPremoveTargets(board, r, c) {
+      const p = board[r][c]; if (!p) return [];
+      const color = isW(p) ? "w" : "b", t = p.toLowerCase(), out = [];
+      const inB = (rr, cc) => rr >= 0 && rr < 8 && cc >= 0 && cc < 8;
+      if (t === "p") {
+        const d = color === "w" ? -1 : 1, sr = color === "w" ? 6 : 1;
+        if (inB(r+d, c)) out.push([r+d, c]);
+        if (r === sr && inB(r+2*d, c)) out.push([r+2*d, c]);
+        for (const dc of [-1, 1]) if (inB(r+d, c+dc)) out.push([r+d, c+dc]);
+      } else if (t === "n") {
+        for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])
+          if (inB(r+dr, c+dc)) out.push([r+dr, c+dc]);
+      } else if (t === "k") {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++)
+          if ((dr || dc) && inB(r+dr, c+dc)) out.push([r+dr, c+dc]);
+        const hr = color === "w" ? 7 : 0;
+        if (r === hr && c === 4) { out.push([hr, 6], [hr, 2]); }
+      } else {
+        const dirs = [];
+        if (t === "r" || t === "q") dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+        if (t === "b" || t === "q") dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+        for (const [dr, dc] of dirs) {
+          let rr = r+dr, cc = c+dc;
+          while (inB(rr, cc)) { out.push([rr, cc]); rr += dr; cc += dc; }
+        }
+      }
+      return out;
     }
 
     function getLegalMoves(board, r, c) {
@@ -694,31 +850,179 @@
       return raw.filter(([tr, tc]) => !inCheck(applyLocalBoardMove(board, r, c, tr, tc, ep), color));
     }
 
-    function slidePiece(piece, fr, fc, tr, tc) {
+    // Crisp Chess.com 150ms cubic-bezier(0.25, 0.1, 0.25, 1) slide with capture/castling/EP support
+    function slidePiece(piece, fr, fc, tr, tc, opts = {}) {
       if (!piece || !PIECE_SVG[piece]) return;
       const rect = boardShell.getBoundingClientRect(), sq = rect.width / 8, flip = isFlipped();
       const fi = flip ? 7 - fr : fr, fj = flip ? 7 - fc : fc, ti = flip ? 7 - tr : tr, tj = flip ? 7 - tc : tc;
-      const sx = rect.left + fj * sq + sq * 0.04, sy = rect.top + fi * sq + sq * 0.04;
-      const ex = rect.left + tj * sq + sq * 0.04, ey = rect.top + ti * sq + sq * 0.04;
+      const sx = rect.left + fj * sq + sq * 0.03, sy = rect.top + fi * sq + sq * 0.03;
+      const ex = rect.left + tj * sq + sq * 0.03, ey = rect.top + ti * sq + sq * 0.03;
+
+      // Keep captured piece visible until sliding piece arrives!
+      let tempCapEl = null;
+      if (opts.capturedPiece && PIECE_SVG[opts.capturedPiece]) {
+        const capR = opts.isEp ? fr : tr;
+        const capC = tc;
+        const capSq = document.querySelector(`.sq[data-r="${capR}"][data-c="${capC}"]`);
+        if (capSq) {
+          tempCapEl = document.createElement("div");
+          tempCapEl.className = "piece";
+          tempCapEl.style.position = "absolute";
+          tempCapEl.innerHTML = PIECE_SVG[opts.capturedPiece];
+          capSq.appendChild(tempCapEl);
+        }
+      }
+
       const flyer = document.createElement("div");
-      flyer.style.cssText = `position:fixed;left:0;top:0;width:${sq*0.92}px;height:${sq*0.92}px;pointer-events:none;z-index:9998;will-change:transform;transform:translate3d(${sx}px,${sy}px,0);`;
-      flyer.innerHTML = PIECE_SVG[piece]; document.body.appendChild(flyer);
-      const destPiece = document.querySelector(`.sq[data-r="${tr}"][data-c="${tc}"] .piece`);
+      flyer.style.cssText = `position:fixed;left:0;top:0;width:${sq*0.94}px;height:${sq*0.94}px;pointer-events:none;z-index:990;will-change:transform;transform:translate3d(${sx}px,${sy}px,0);`;
+      flyer.innerHTML = PIECE_SVG[piece];
+      document.body.appendChild(flyer);
+
+      const destPiece = document.querySelector(`.sq[data-r="${tr}"][data-c="${tc}"] .piece:not([style*="position: absolute"])`);
       if (destPiece) destPiece.style.visibility = "hidden";
+
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        flyer.style.transition = "transform 135ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+        flyer.style.transition = "transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1)";
         flyer.style.transform = `translate3d(${ex}px,${ey}px,0)`;
       }));
       setTimeout(() => {
         flyer.remove();
+        if (tempCapEl) tempCapEl.remove();
         const cur = document.querySelector(`.sq[data-r="${tr}"][data-c="${tc}"] .piece`);
         if (cur) cur.style.visibility = "visible";
-      }, 145);
+      }, 158);
     }
 
-    function canControl(r, c) {
-      if (!gameId || state.status !== "active" || !myColor || state.turn !== myColor || movePending) return false;
+    function animateMoveRich(lm) {
+      if (!lm) return;
+      const movedP = lm.piece || state.board[lm.tr][lm.tc];
+      slidePiece(movedP, lm.fr, lm.fc, lm.tr, lm.tc, {
+        capturedPiece: lm.captured || "",
+        isEp: Boolean(lm.is_ep),
+      });
+      // Castling: slide rook in parallel!
+      if (lm.is_castle) {
+        const rookPiece = isW(movedP) ? "R" : "r";
+        if (lm.tc === 6) slidePiece(rookPiece, lm.tr, 7, lm.tr, 5);
+        else if (lm.tc === 2) slidePiece(rookPiece, lm.tr, 0, lm.tr, 3);
+      }
+    }
+
+    function playMoveSound(lm, inCheckVal, gameStatus) {
+      if (gameStatus === "finished") return playChessSound("end");
+      if (inCheckVal) return playChessSound("check");
+      if (lm?.is_castle) return playChessSound("castle");
+      if (lm?.is_promo) return playChessSound("promote");
+      if (lm?.captured) return playChessSound("capture");
+      playChessSound("move");
+    }
+
+    function canSelectPiece(r, c) {
+      if (!gameId || state.status !== "active" || !myColor || movePending || pendingPromo) return false;
       return belongs(state.board[r][c], myColor);
+    }
+
+    function clientToBoardSq(clientX, clientY) {
+      const rect = boardShell.getBoundingClientRect();
+      const x = clientX - rect.left, y = clientY - rect.top;
+      if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
+      const j = Math.floor((x / rect.width) * 8), i = Math.floor((y / rect.height) * 8);
+      const flip = isFlipped();
+      return { r: flip ? 7 - i : i, c: flip ? 7 - j : j };
+    }
+
+    function getModifierColor(e, isArrow) {
+      if (e.shiftKey) return "rgba(96, 189, 79, 0.82)";
+      if (e.ctrlKey || e.metaKey) return "rgba(235, 97, 80, 0.82)";
+      if (e.altKey) return "rgba(56, 152, 236, 0.82)";
+      return isArrow ? "rgba(255, 170, 0, 0.82)" : "rgba(235, 97, 80, 0.80)";
+    }
+
+    function clearAnnotations() {
+      if (rightMarks.size || arrows.length) {
+        rightMarks.clear();
+        arrows = [];
+        renderArrows();
+        document.querySelectorAll(".sq-mark").forEach(el => el.remove());
+      }
+    }
+
+    function renderArrows() {
+      const svg = document.getElementById("arrowSvg");
+      if (!svg) return;
+      const flip = isFlipped();
+      const sqCenter = (r, c) => {
+        const i = flip ? 7 - r : r, j = flip ? 7 - c : c;
+        return [(j + 0.5) * 100, (i + 0.5) * 100];
+      };
+      let out = "";
+      for (const a of arrows) {
+        const [x1, y1] = sqCenter(a.fr, a.fc);
+        const [x2, y2] = sqCenter(a.tr, a.tc);
+        const dr = Math.abs(a.tr - a.fr), dc = Math.abs(a.tc - a.fc);
+        const isKnight = (dr === 2 && dc === 1) || (dr === 1 && dc === 2);
+        const headLen = 34, headW = 22, shaftW = 19;
+
+        if (isKnight) {
+          // L-shaped bent arrow for Knight moves (long leg first, then short leg)
+          let mx, my;
+          if (Math.abs(y2 - y1) > Math.abs(x2 - x1)) { mx = x1; my = y2; }
+          else { mx = x2; my = y1; }
+          const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len, uy = dy / len;
+          const ex = x2 - ux * headLen, ey = y2 - uy * headLen;
+          const px = -uy * headW, py = ux * headW;
+          out += `<polyline points="${x1},${y1} ${mx},${my} ${ex},${ey}" fill="none" stroke="${a.color}" stroke-width="${shaftW}" stroke-linecap="round" stroke-linejoin="round"/>`;
+          out += `<polygon points="${x2},${y2} ${ex + px},${ey + py} ${ex - px},${ey - py}" fill="${a.color}"/>`;
+        } else {
+          const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len, uy = dy / len;
+          const sx = x1 + ux * 16, sy = y1 + uy * 16;
+          const ex = x2 - ux * headLen, ey = y2 - uy * headLen;
+          const px = -uy * headW, py = ux * headW;
+          out += `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${a.color}" stroke-width="${shaftW}" stroke-linecap="round"/>`;
+          out += `<polygon points="${x2},${y2} ${ex + px},${ey + py} ${ex - px},${ey - py}" fill="${a.color}"/>`;
+        }
+      }
+      svg.innerHTML = out;
+    }
+
+    function openPromotionMenu(fr, fc, tr, tc, shouldSlide) {
+      pendingPromo = { fr, fc, tr, tc, shouldSlide };
+      const flip = isFlipped();
+      const colIdx = flip ? 7 - tc : tc;
+      const isTopEdge = (flip ? 7 - tr : tr) === 0;
+      const menu = document.getElementById("promoMenu");
+      const bd = document.getElementById("promoBackdrop");
+      const pieces = myColor === "w" ? ["Q", "N", "R", "B"] : ["q", "n", "r", "b"];
+      const order = isTopEdge ? pieces : pieces.slice().reverse();
+
+      menu.style.left = (colIdx * 12.5) + "%";
+      menu.style.top = isTopEdge ? "0" : "auto";
+      menu.style.bottom = isTopEdge ? "auto" : "0";
+      menu.innerHTML = (isTopEdge ? "" : `<button class="promo-cancel" onclick="cancelPromotion()">×</button>`) +
+        order.map(p => `<button class="promo-opt" onclick="choosePromotion('${p.toLowerCase()}')">${PIECE_SVG[p]}</button>`).join("") +
+        (isTopEdge ? `<button class="promo-cancel" onclick="cancelPromotion()">×</button>` : "");
+
+      bd.style.display = "block";
+      menu.style.display = "flex";
+    }
+
+    function cancelPromotion() {
+      pendingPromo = null;
+      document.getElementById("promoBackdrop").style.display = "none";
+      document.getElementById("promoMenu").style.display = "none";
+      selected = null; legalTargets = [];
+      renderBoard();
+    }
+
+    function choosePromotion(promoChar) {
+      if (!pendingPromo) return;
+      const p = pendingPromo;
+      pendingPromo = null;
+      document.getElementById("promoBackdrop").style.display = "none";
+      document.getElementById("promoMenu").style.display = "none";
+      submitMove(p.fr, p.fc, p.tr, p.tc, p.shouldSlide, promoChar);
     }
 
     function renderBoard() {
@@ -732,25 +1036,40 @@
           sq.dataset.r = r; sq.dataset.c = c;
           if (state.last_move && ((state.last_move.fr === r && state.last_move.fc === c) || (state.last_move.tr === r && state.last_move.tc === c))) sq.classList.add("last");
           if (selected && selected.r === r && selected.c === c) sq.classList.add("sel");
+          if (hoverSq && hoverSq.r === r && hoverSq.c === c) sq.classList.add("drag-hover");
+
           const piece = state.board[r][c];
+          if (canSelectPiece(r, c)) sq.classList.add("playable");
           if (state.in_check && ((state.in_check === "w" && piece === "K") || (state.in_check === "b" && piece === "k"))) sq.classList.add("in-check");
+
+          if (premove && ((premove.fr === r && premove.fc === c) || (premove.tr === r && premove.tc === c))) {
+            const pm = document.createElement("div"); pm.className = "sq-premove"; sq.appendChild(pm);
+          }
+          const mkColor = rightMarks.get(`${r},${c}`);
+          if (mkColor) {
+            const mk = document.createElement("div"); mk.className = "sq-mark"; mk.style.background = mkColor; sq.appendChild(mk);
+          }
+
           if (j === 0) { const rk = document.createElement("span"); rk.className = "coord-rank"; rk.textContent = 8 - r; sq.appendChild(rk); }
           if (i === 7) { const fl = document.createElement("span"); fl.className = "coord-file"; fl.textContent = files[c]; sq.appendChild(fl); }
+
           if (legalTargets.some(([lr, lc]) => lr === r && lc === c)) {
-            const hint = document.createElement("div"); hint.className = piece ? "hint-ring" : "hint-dot"; sq.appendChild(hint);
+            const hint = document.createElement("div");
+            hint.className = (piece && state.turn === myColor) ? "hint-ring" : "hint-dot";
+            sq.appendChild(hint);
           }
+
           if (piece && PIECE_SVG[piece]) {
             const wrap = document.createElement("div");
             wrap.className = "piece";
-            if (dragging && dragging.r === r && dragging.c === c) wrap.classList.add("dragging-hidden");
+            if (ptrDown && ptrDown.isDragging && ptrDown.r === r && ptrDown.c === c) wrap.classList.add("dragging-hidden");
             wrap.innerHTML = PIECE_SVG[piece];
-            wrap.addEventListener("pointerdown", (e) => onPiecePointerDown(e, r, c, piece));
             sq.appendChild(wrap);
           }
-          sq.addEventListener("click", () => onSquareClick(r, c));
           grid.appendChild(sq);
         }
       }
+      renderArrows();
       renderBarsAndMoves();
     }
 
@@ -785,67 +1104,196 @@
     }
 
     function updateDragGhost() {
-      dragRaf = null; if (!dragging) return;
+      dragRaf = null;
+      if (!ptrDown || !ptrDown.isDragging) return;
       const sz = dragGhost.offsetWidth || 80;
-      dragGhost.style.transform = `translate3d(${dragX - sz / 2}px, ${dragY - sz / 2}px, 0)`;
+      dragGhost.style.transform = `translate3d(${dragX - sz / 2}px, ${dragY - sz / 2}px, 0) scale(1.10)`;
     }
 
-    function onPiecePointerDown(e, r, c, piece) {
-      if (!canControl(r, c)) return;
-      e.preventDefault();
-      selected = { r, c }; legalTargets = getLegalMoves(state.board, r, c); dragging = { r, c, piece };
-      const sqSize = boardShell.clientWidth / 8;
-      dragGhost.style.width = (sqSize * 1.05) + "px"; dragGhost.style.height = (sqSize * 1.05) + "px";
-      dragGhost.innerHTML = PIECE_SVG[piece]; dragGhost.style.display = "block";
-      dragX = e.clientX; dragY = e.clientY; updateDragGhost(); renderBoard();
+    function setHoverSquare(sq) {
+      if (hoverSq && sq && hoverSq.r === sq.r && hoverSq.c === sq.c) return;
+      if (hoverSq) {
+        const prev = document.querySelector(`.sq[data-r="${hoverSq.r}"][data-c="${hoverSq.c}"]`);
+        if (prev) prev.classList.remove("drag-hover");
+      }
+      hoverSq = sq;
+      if (hoverSq) {
+        const cur = document.querySelector(`.sq[data-r="${hoverSq.r}"][data-c="${hoverSq.c}"]`);
+        if (cur) cur.classList.add("drag-hover");
+      }
     }
+
+    function cancelDrag() {
+      if (!ptrDown) return;
+      const wasDrag = ptrDown.isDragging;
+      ptrDown = null;
+      dragGhost.style.display = "none";
+      document.body.classList.remove("grabbing-cursor");
+      setHoverSquare(null);
+      if (wasDrag) renderBoard();
+    }
+
+    // Block native context menu & HTML5 drag on board
+    boardShell.addEventListener("contextmenu", e => e.preventDefault());
+    boardShell.addEventListener("dragstart", e => e.preventDefault());
+
+    boardShell.addEventListener("pointerdown", (e) => {
+      if (pendingPromo) return;
+      const sq = clientToBoardSq(e.clientX, e.clientY);
+      if (!sq) return;
+
+      // Right-click: cancel active drag / premove, start square mark or arrow
+      if (e.button === 2) {
+        if (ptrDown && ptrDown.isDragging) { cancelDrag(); return; }
+        if (premove) { premove = null; renderBoard(); return; }
+        rmbStart = { r: sq.r, c: sq.c, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey };
+        return;
+      }
+
+      if (e.button !== 0) return;
+      clearAnnotations();
+
+      // If clicking a legal target for already-selected piece -> execute immediately on down or up
+      if (selected && legalTargets.some(([lr, lc]) => lr === sq.r && lc === sq.c)) {
+        const from = selected;
+        selected = null; legalTargets = [];
+        tryMoveOrPremove(from.r, from.c, sq.r, sq.c, true);
+        return;
+      }
+
+      // Clicking own piece (playable on our turn OR premovable on opponent's turn)
+      if (canSelectPiece(sq.r, sq.c)) {
+        e.preventDefault();
+        const piece = state.board[sq.r][sq.c];
+        const wasSelected = Boolean(selected && selected.r === sq.r && selected.c === sq.c);
+        selected = { r: sq.r, c: sq.c };
+        legalTargets = (state.turn === myColor)
+          ? getLegalMoves(state.board, sq.r, sq.c)
+          : getPremoveTargets(state.board, sq.r, sq.c);
+        ptrDown = { r: sq.r, c: sq.c, piece, startX: e.clientX, startY: e.clientY, isDragging: false, wasSelected };
+        renderBoard();
+      } else {
+        if (selected) { selected = null; legalTargets = []; renderBoard(); }
+      }
+    });
 
     window.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
+      if (!ptrDown) return;
       dragX = e.clientX; dragY = e.clientY;
+      if (!ptrDown.isDragging) {
+        if (Math.hypot(dragX - ptrDown.startX, dragY - ptrDown.startY) >= 5) {
+          ptrDown.isDragging = true;
+          document.body.classList.add("grabbing-cursor");
+          const sqSize = boardShell.clientWidth / 8;
+          dragGhost.style.width = (sqSize * 0.94) + "px";
+          dragGhost.style.height = (sqSize * 0.94) + "px";
+          dragGhost.innerHTML = PIECE_SVG[ptrDown.piece];
+          dragGhost.style.display = "block";
+          updateDragGhost();
+          // Hide origin piece without rebuilding whole DOM
+          const origPiece = document.querySelector(`.sq[data-r="${ptrDown.r}"][data-c="${ptrDown.c}"] .piece`);
+          if (origPiece) origPiece.classList.add("dragging-hidden");
+        }
+        return;
+      }
       if (!dragRaf) dragRaf = requestAnimationFrame(updateDragGhost);
+      setHoverSquare(clientToBoardSq(e.clientX, e.clientY));
     }, { passive: true });
 
     window.addEventListener("pointerup", (e) => {
-      if (!dragging) return;
-      const from = dragging; dragging = null; dragGhost.style.display = "none";
-      const rect = boardShell.getBoundingClientRect();
-      const x = e.clientX - rect.left, y = e.clientY - rect.top;
-      if (x >= 0 && y >= 0 && x < rect.width && y < rect.height) {
-        const j = Math.floor((x / rect.width) * 8), i = Math.floor((y / rect.height) * 8);
-        const flip = isFlipped(), tr = flip ? 7 - i : i, tc = flip ? 7 - j : j;
-        if ((tr !== from.r || tc !== from.c) && legalTargets.some(([lr, lc]) => lr === tr && lc === tc)) {
-          submitMove(from.r, from.c, tr, tc, false); return;
+      // Right-click release -> square highlight or SVG arrow
+      if (e.button === 2 && rmbStart) {
+        const start = rmbStart; rmbStart = null;
+        const end = clientToBoardSq(e.clientX, e.clientY);
+        if (!end) return;
+        if (end.r === start.r && end.c === start.c) {
+          const key = `${end.r},${end.c}`;
+          const col = getModifierColor(e, false);
+          if (rightMarks.get(key) === col) rightMarks.delete(key);
+          else rightMarks.set(key, col);
+          renderBoard();
+        } else {
+          const col = getModifierColor(e, true);
+          const idx = arrows.findIndex(a => a.fr === start.r && a.fc === start.c && a.tr === end.r && a.tc === end.c);
+          if (idx >= 0) arrows.splice(idx, 1);
+          else arrows.push({ fr: start.r, fc: start.c, tr: end.r, tc: end.c, color: col });
+          renderArrows();
         }
+        return;
       }
-      renderBoard();
+
+      if (!ptrDown) return;
+      const d = ptrDown;
+      ptrDown = null;
+      dragGhost.style.display = "none";
+      document.body.classList.remove("grabbing-cursor");
+      setHoverSquare(null);
+
+      if (d.isDragging) {
+        const dropSq = clientToBoardSq(e.clientX, e.clientY);
+        if (dropSq && (dropSq.r !== d.r || dropSq.c !== d.c) && legalTargets.some(([lr, lc]) => lr === dropSq.r && lc === dropSq.c)) {
+          selected = null; legalTargets = [];
+          // 0ms INSTANT DROP — zero bounce/slide!
+          tryMoveOrPremove(d.r, d.c, dropSq.r, dropSq.c, false);
+          return;
+        }
+        renderBoard();
+      } else if (d.wasSelected) {
+        // Re-clicking already selected piece without dragging deselects it
+        selected = null; legalTargets = [];
+        renderBoard();
+      }
     });
 
-    function onSquareClick(r, c) {
-      if (!gameId || state.status !== "active" || !myColor || state.turn !== myColor || movePending) return;
-      if (selected && legalTargets.some(([lr, lc]) => lr === r && lc === c)) { submitMove(selected.r, selected.c, r, c, true); return; }
-      if (canControl(r, c)) { selected = { r, c }; legalTargets = getLegalMoves(state.board, r, c); renderBoard(); }
-      else { selected = null; legalTargets = []; renderBoard(); }
+    window.addEventListener("pointercancel", cancelDrag);
+
+    function tryMoveOrPremove(fr, fc, tr, tc, shouldSlide) {
+      if (state.status !== "active" || !myColor) return;
+      // Opponent's turn -> store Premove!
+      if (state.turn !== myColor) {
+        premove = { fr, fc, tr, tc };
+        renderBoard();
+        return;
+      }
+      const p = state.board[fr][fc];
+      const isPromo = (p === "P" && tr === 0) || (p === "p" && tr === 7);
+      if (isPromo) {
+        openPromotionMenu(fr, fc, tr, tc, shouldSlide);
+        return;
+      }
+      submitMove(fr, fc, tr, tc, shouldSlide, "q");
     }
 
-    async function submitMove(fr, fc, tr, tc, shouldSlide) {
+    async function submitMove(fr, fc, tr, tc, shouldSlide, promo = "q") {
       const movedPiece = state.board[fr][fc];
       const prevBoard = state.board.map(r => r.slice()), prevLast = state.last_move, prevTurn = state.turn;
-      selected = null; legalTargets = [];
-      state.board = applyLocalBoardMove(state.board, fr, fc, tr, tc, state.en_passant);
-      state.last_move = { fr, fc, tr, tc };
+      const targetPiece = state.board[tr][tc];
+      const isEp = movedPiece.toLowerCase() === "p" && state.en_passant && tr === state.en_passant[0] && tc === state.en_passant[1] && !targetPiece;
+      const isCastle = movedPiece.toLowerCase() === "k" && Math.abs(tc - fc) === 2;
+      const isPromo = (movedPiece === "P" && tr === 0) || (movedPiece === "p" && tr === 7);
+
+      selected = null; legalTargets = []; premove = null;
+      state.board = applyLocalBoardMove(state.board, fr, fc, tr, tc, state.en_passant, promo);
+      state.last_move = {
+        fr, fc, tr, tc, piece: movedPiece,
+        captured: targetPiece || (isEp ? (myColor === "w" ? "p" : "P") : ""),
+        is_castle: isCastle, is_ep: isEp, is_promo: isPromo, promo,
+      };
       state.turn = opp(myColor);
       state.in_check = inCheck(state.board, state.turn) ? state.turn : null;
       lastMoveCount += 1; movePending = true;
       renderBoard();
-      if (shouldSlide) slidePiece(movedPiece, fr, fc, tr, tc);
+      if (shouldSlide) animateMoveRich(state.last_move);
+      playMoveSound(state.last_move, state.in_check, state.status);
 
       try {
         const res = await api(`/chess/game/${gameId}/move`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ color: myColor, fr, fc, tr, tc }),
+          body: JSON.stringify({ color: myColor, fr, fc, tr, tc, promo }),
         });
+        const wasActive = state.status === "active";
         state = res; lastMoveCount = state.moves.length; movePending = false;
+        if (wasActive && state.status === "finished") playChessSound("end");
         updateStatusText(); renderBoard();
       } catch (e) {
         state.board = prevBoard; state.last_move = prevLast; state.turn = prevTurn;
@@ -978,8 +1426,9 @@
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ nick: currentUser.username, level: selectedBot, time_control: selectedTc }),
         });
-        ticket = null; gameId = g.game_id; myColor = "w"; manualFlip = false;
+        ticket = null; gameId = g.game_id; myColor = "w"; manualFlip = false; premove = null;
         state = g; lastMoveCount = 0; saveActiveGame();
+        playChessSound("start");
         updateStatusText(); renderBoard();
         toast(`${g.black} ile maç başladı!`);
       } catch (e) { box.style.color = "#ff6b6b"; box.textContent = e.message; toast(e.message); }
@@ -1000,9 +1449,10 @@
           body: JSON.stringify({ nick: currentUser.username, time_control: selectedTc }),
         });
         if (data.status === "matched") {
-          ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; saveActiveGame();
+          ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; premove = null; saveActiveGame();
           btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul"; btnCancel.style.display = "none";
           box.style.color = "#81b64c"; box.textContent = `Eşleşildi! Rakip: ${data.opponent}`;
+          playChessSound("start");
           toast(`Eşleşildi! Rakip: ${data.opponent}`);
           await pollLoop();
         } else {
@@ -1047,42 +1497,58 @@
           const curTicket = ticket;
           const data = await api(`/chess/matchmake?ticket=${encodeURIComponent(curTicket)}`);
           if (data.status === "matched" && ticket === curTicket) {
-            ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; saveActiveGame();
+            ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false; premove = null; saveActiveGame();
             const btnPlay = document.getElementById("btnPlay");
             btnPlay.disabled = false; btnPlay.textContent = "Oyna — Rakip Bul";
             document.getElementById("btnCancel").style.display = "none";
             document.getElementById("statusBox").style.color = "#e2e0dc";
+            playChessSound("start");
             toast(`Eşleşildi! Rakip: ${data.opponent}`);
           }
         }
-        if (gameId && !dragging && !movePending) {
+        if (gameId && !(ptrDown && ptrDown.isDragging) && !movePending && !pendingPromo) {
           const reqGid = gameId;
           try {
             const g = await api(`/chess/game/${reqGid}`);
             if (gameId !== reqGid) return;
             if (g.rematch_game_id && g.rematch_game_id !== gameId && myColor) {
-              gameId = g.rematch_game_id; myColor = myColor === "w" ? "b" : "w"; lastMoveCount = 0; saveActiveGame();
+              gameId = g.rematch_game_id; myColor = myColor === "w" ? "b" : "w"; lastMoveCount = 0; premove = null; saveActiveGame();
+              playChessSound("start");
               toast("Rakip tekrar oynamayı kabul etti! Yeni maç başladı.");
               const ng = await api(`/chess/game/${gameId}`);
               state = ng; updateStatusText(); renderBoard();
             } else {
               const changed = g.moves.length !== lastMoveCount || g.status !== state.status;
               const hadNewMove = g.moves.length > lastMoveCount && g.last_move;
+              const prevStatus = state.status;
               state = g;
               updateStatusText();
               if (changed) {
                 lastMoveCount = g.moves.length;
                 renderBoard();
                 if (hadNewMove) {
-                  const lm = g.last_move;
-                  slidePiece(g.board[lm.tr][lm.tc], lm.fr, lm.fc, lm.tr, lm.tc);
+                  animateMoveRich(g.last_move);
+                  playMoveSound(g.last_move, g.in_check, g.status);
+                } else if (prevStatus === "active" && g.status === "finished") {
+                  playChessSound("end");
                 }
               } else {
                 renderBarsAndMoves();
               }
+
+              // Execute pending Premove immediately when turn switches to us!
+              if (premove && g.status === "active" && g.turn === myColor) {
+                const pm = premove; premove = null;
+                const legal = getLegalMoves(g.board, pm.fr, pm.fc);
+                if (belongs(g.board[pm.fr][pm.fc], myColor) && legal.some(([lr, lc]) => lr === pm.tr && lc === pm.tc)) {
+                  submitMove(pm.fr, pm.fc, pm.tr, pm.tc, true, "q");
+                } else {
+                  renderBoard();
+                }
+              }
             }
           } catch {
-            if (gameId === reqGid) { gameId = null; myColor = null; saveActiveGame(); }
+            if (gameId === reqGid) { gameId = null; myColor = null; premove = null; saveActiveGame(); }
           }
         }
 

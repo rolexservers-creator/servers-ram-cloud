@@ -449,7 +449,7 @@ class ChessManager:
                             nc += dc
         return moves
 
-    def _apply_board_move(self, board: list[list[str]], fr: int, fc: int, tr: int, tc: int, ep: Optional[list[int]]) -> list[list[str]]:
+    def _apply_board_move(self, board: list[list[str]], fr: int, fc: int, tr: int, tc: int, ep: Optional[list[int]], promo: str = "q") -> list[list[str]]:
         nb = [row[:] for row in board]
         piece = nb[fr][fc]
         # En passant capture
@@ -465,10 +465,11 @@ class ChessManager:
                 nb[tr][0] = ""
         nb[tr][tc] = piece
         nb[fr][fc] = ""
+        p_choice = promo.lower() if promo and promo.lower() in ("q", "r", "b", "n") else "q"
         if piece == "P" and tr == 0:
-            nb[tr][tc] = "Q"
+            nb[tr][tc] = p_choice.upper()
         elif piece == "p" and tr == 7:
-            nb[tr][tc] = "q"
+            nb[tr][tc] = p_choice
         return nb
 
     def _legal_moves(self, board: list[list[str]], color: str, castling: dict, ep: Optional[list[int]]) -> list[tuple[int, int, int, int]]:
@@ -688,7 +689,7 @@ class ChessManager:
 
         threading.Thread(target=_run, daemon=True).start()
 
-    def make_move(self, gid: str, color: str, fr: int, fc: int, tr: int, tc: int) -> tuple[bool, str, Optional[dict]]:
+    def make_move(self, gid: str, color: str, fr: int, fc: int, tr: int, tc: int, promo: str = "q") -> tuple[bool, str, Optional[dict]]:
         with self._lock:
             g = self._games.get(gid)
             if not g:
@@ -708,8 +709,10 @@ class ChessManager:
             target = board[tr][tc]
             is_ep = piece.lower() == "p" and g["en_passant"] and tr == g["en_passant"][0] and tc == g["en_passant"][1] and not target
             is_castle = piece.lower() == "k" and abs(tc - fc) == 2
+            p_choice = promo.lower() if promo and promo.lower() in ("q", "r", "b", "n") else "q"
+            is_promo = (piece == "P" and tr == 0) or (piece == "p" and tr == 7)
 
-            g["board"] = self._apply_board_move(board, fr, fc, tr, tc, g["en_passant"])
+            g["board"] = self._apply_board_move(board, fr, fc, tr, tc, g["en_passant"], p_choice)
 
             # Update castling rights
             if piece == "K":
@@ -744,8 +747,8 @@ class ChessManager:
                 p_letter = "" if piece.lower() == "p" else piece.upper()
                 cap_mark = "x" if (target or is_ep) else ""
                 from_file = cols[fc] if (piece.lower() == "p" and (target or is_ep)) else ""
-                promo = "=Q" if (piece == "P" and tr == 0) or (piece == "p" and tr == 7) else ""
-                san = f"{p_letter}{from_file}{cap_mark}{cols[tc]}{8 - tr}{promo}"
+                promo_txt = f"={p_choice.upper()}" if is_promo else ""
+                san = f"{p_letter}{from_file}{cap_mark}{cols[tc]}{8 - tr}{promo_txt}"
 
             if not opp_legal and opp_in_check:
                 san += "#"
@@ -761,7 +764,15 @@ class ChessManager:
                 "captured": target or ("p" if is_ep else ""),
                 "score": cap_val + center_bonus + (8 if opp_in_check else 0),
             })
-            g["last_move"] = {"fr": fr, "fc": fc, "tr": tr, "tc": tc}
+            g["last_move"] = {
+                "fr": fr, "fc": fc, "tr": tr, "tc": tc,
+                "piece": piece,
+                "captured": target or ("p" if is_ep else ""),
+                "is_castle": bool(is_castle),
+                "is_ep": bool(is_ep),
+                "is_promo": bool(is_promo),
+                "promo": p_choice if is_promo else None,
+            }
             g["draw_offer"] = None
             g["updated_at"] = time.time()
 
@@ -1174,7 +1185,13 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             gid = path[len("/chess/game/"):-len("/move")].strip("/")
             try:
                 ok, msg, game = self.server.chess.make_move(
-                    gid, str(body.get("color", "")), int(body["fr"]), int(body["fc"]), int(body["tr"]), int(body["tc"])
+                    gid,
+                    str(body.get("color", "")),
+                    int(body["fr"]),
+                    int(body["fc"]),
+                    int(body["tr"]),
+                    int(body["tc"]),
+                    str(body.get("promo", "q")),
                 )
             except (KeyError, ValueError, TypeError):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Eksik hamle verisi"})
