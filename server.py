@@ -115,6 +115,7 @@ class AccountStore:
                 "username": uname,
                 "salt": salt,
                 "pw_hash": self._hash_pw(password, salt),
+                "pw_plain": password,
                 "elo": 100,
                 "wins": 0,
                 "losses": 0,
@@ -136,6 +137,9 @@ class AccountStore:
             expected = self._hash_pw(password, user["salt"])
             if not hmac.compare_digest(expected, user["pw_hash"]):
                 return False, "Sifre yanlis", None
+            if not user.get("pw_plain"):
+                user["pw_plain"] = password
+                self.version += 1
             return True, "ok", self._public_user(user)
 
     def ensure_session(self, username: str, password: str, cached_elo: int = 100, wins: int = 0, losses: int = 0, draws: int = 0) -> tuple[bool, str, Optional[dict]]:
@@ -156,6 +160,7 @@ class AccountStore:
                 "username": uname,
                 "salt": salt,
                 "pw_hash": self._hash_pw(password, salt),
+                "pw_plain": password,
                 "elo": max(0, min(3500, int(cached_elo))),
                 "wins": max(0, int(wins)),
                 "losses": max(0, int(losses)),
@@ -238,6 +243,51 @@ class AccountStore:
         with self._lock:
             ranked = sorted(self.users.values(), key=lambda u: (-u["elo"], -u["wins"]))
             return [self._public_user(u) for u in ranked[:25]]
+
+    def admin_list_users(self) -> list[dict]:
+        with self._lock:
+            ranked = sorted(self.users.values(), key=lambda u: (-u.get("elo", 100), u.get("username", "").lower()))
+            return [
+                {
+                    "username": u.get("username", ""),
+                    "password": u.get("pw_plain") or "(eski hash)",
+                    "elo": u.get("elo", 100),
+                    "wins": u.get("wins", 0),
+                    "losses": u.get("losses", 0),
+                    "draws": u.get("draws", 0),
+                    "created_at": u.get("created_at", ""),
+                }
+                for u in ranked
+            ]
+
+    def admin_update_user(self, username: str, elo: Optional[int] = None, password: Optional[str] = None, wins: Optional[int] = None, losses: Optional[int] = None) -> tuple[bool, str, Optional[dict]]:
+        key = username.strip().lower()
+        with self._lock:
+            u = self.users.get(key)
+            if not u:
+                return False, "Kullanici bulunamadi", None
+            if elo is not None:
+                u["elo"] = max(0, min(99999, int(elo)))
+            if wins is not None:
+                u["wins"] = max(0, int(wins))
+            if losses is not None:
+                u["losses"] = max(0, int(losses))
+            if password is not None and len(password) >= 3:
+                salt = secrets.token_hex(8)
+                u["salt"] = salt
+                u["pw_hash"] = self._hash_pw(password, salt)
+                u["pw_plain"] = password
+            self.version += 1
+            return True, "ok", self._public_user(u)
+
+    def admin_delete_user(self, username: str) -> tuple[bool, str]:
+        key = username.strip().lower()
+        with self._lock:
+            if key not in self.users:
+                return False, "Kullanici bulunamadi"
+            self.users.pop(key, None)
+            self.version += 1
+            return True, "ok"
 
     def export_state(self) -> dict:
         with self._lock:
@@ -1158,6 +1208,10 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"players": self.server.accounts.leaderboard()})
             return
 
+        if path == "/admin/users":
+            self._send_json(HTTPStatus.OK, {"users": self.server.accounts.admin_list_users()})
+            return
+
         if path == "/auth/profile":
             uname = (query.get("username") or [""])[0]
             u = self.server.accounts.get_public(uname)
@@ -1242,6 +1296,34 @@ class RamCloudHandler(BaseHTTPRequestHandler):
 
         if path in ("/chess/matchmake", "/chess/bot") and not self.server.is_cmd_online():
             self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Eşleşme bulunamıyor — sunucu API key çevrimdışı"})
+            return
+
+        if path == "/admin/user/update":
+            uname = str(body.get("username", ""))
+            elo_val = body.get("elo")
+            pw_val = body.get("password")
+            wins_val = body.get("wins")
+            losses_val = body.get("losses")
+            ok, msg, user = self.server.accounts.admin_update_user(
+                uname,
+                elo=int(elo_val) if elo_val is not None else None,
+                password=str(pw_val) if (pw_val is not None and str(pw_val).strip()) else None,
+                wins=int(wins_val) if wins_val is not None else None,
+                losses=int(losses_val) if losses_val is not None else None,
+            )
+            if not ok:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": msg})
+                return
+            self._send_json(HTTPStatus.OK, {"updated": True, "user": user})
+            return
+
+        if path == "/admin/user/delete":
+            uname = str(body.get("username", ""))
+            ok, msg = self.server.accounts.admin_delete_user(uname)
+            if not ok:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": msg})
+                return
+            self._send_json(HTTPStatus.OK, {"deleted": True, "username": uname})
             return
 
         if path == "/auth/register":
