@@ -485,15 +485,69 @@
       document.getElementById("authErr").textContent = "";
     }
 
+    function getDeviceId() {
+      let did = localStorage.getItem("satranc_did");
+      if (!did) {
+        did = "d_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem("satranc_did", did);
+      }
+      return did;
+    }
+
+    async function getDeviceFingerprint() {
+      const parts = [
+        navigator.platform || "",
+        navigator.language || "",
+        String(navigator.hardwareConcurrency || ""),
+        String(navigator.deviceMemory || ""),
+        `${screen.width}x${screen.height}x${screen.colorDepth}x${window.devicePixelRatio || 1}`,
+        Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+      ];
+      try {
+        const c = document.createElement("canvas");
+        c.width = 200; c.height = 40;
+        const ctx = c.getContext("2d");
+        ctx.textBaseline = "top";
+        ctx.font = "14px Arial";
+        ctx.fillStyle = "#f60"; ctx.fillRect(10, 4, 80, 20);
+        ctx.fillStyle = "#069"; ctx.fillText("ServersSatrancFP!2026", 4, 8);
+        parts.push(c.toDataURL().slice(-64));
+      } catch {}
+      try {
+        const gl = document.createElement("canvas").getContext("webgl");
+        if (gl) {
+          const ext = gl.getExtension("WEBGL_debug_renderer_info");
+          if (ext) {
+            parts.push(String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) || ""));
+            parts.push(String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || ""));
+          }
+        }
+      } catch {}
+      const raw = parts.join("|");
+      try {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      } catch {
+        let h = 0;
+        for (let i = 0; i < raw.length; i++) h = ((h << 5) - h + raw.charCodeAt(i)) | 0;
+        return "fp_" + Math.abs(h).toString(16).padStart(16, "0");
+      }
+    }
+
     async function submitAuth() {
       const username = document.getElementById("authUser").value.trim();
       const password = document.getElementById("authPass").value;
       const errEl = document.getElementById("authErr");
       errEl.textContent = "";
       try {
+        const payload = { username, password };
+        if (authMode === "register") {
+          payload.device_id = getDeviceId();
+          payload.device_fp = await getDeviceFingerprint();
+        }
         const res = await api(authMode === "login" ? "/auth/login" : "/auth/register", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify(payload),
         });
         currentUser = res.user; savedCreds = { username, password };
         localStorage.setItem("satranc_user", JSON.stringify(currentUser));

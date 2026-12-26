@@ -37,6 +37,7 @@ class AccountStore:
         self._lock = threading.RLock()
         self.users: dict[str, dict] = {}
         self.match_logs: list[dict] = []
+        self.reg_limits: dict[str, float] = {}  # key ("ip:...", "fp:...", "did:...") -> unix timestamp
         self.version: int = 0
 
     @staticmethod
@@ -53,17 +54,62 @@ class AccountStore:
             "draws": u.get("draws", 0),
         }
 
-    def register(self, username: str, password: str) -> tuple[bool, str, Optional[dict]]:
+    DAILY_REG_SECONDS = 86400
+
+    def _prune_reg_limits_locked(self, now: float) -> None:
+        expired = [k for k, ts in self.reg_limits.items() if (now - ts) >= self.DAILY_REG_SECONDS]
+        for k in expired:
+            self.reg_limits.pop(k, None)
+
+    def register(
+        self,
+        username: str,
+        password: str,
+        client_ip: str = "",
+        device_fp: str = "",
+        device_id: str = "",
+        cookie_reg_ts: float = 0.0,
+    ) -> tuple[bool, str, Optional[dict], int]:
         uname = username.strip()
         if not (2 <= len(uname) <= 20) or not re.match(r"^[a-zA-Z0-9_.-]+$", uname):
-            return False, "Kullanici adi 2-20 karakter (harf, rakam, _.-) olmali", None
+            return False, "Kullanici adi 2-20 karakter (harf, rakam, _.-) olmali", None, HTTPStatus.BAD_REQUEST
         if len(password) < 3 or len(password) > 64:
-            return False, "Sifre en az 3 karakter olmali", None
+            return False, "Sifre en az 3 karakter olmali", None, HTTPStatus.BAD_REQUEST
+
+        now = time.time()
+        keys_to_check = []
+        if client_ip:
+            keys_to_check.append(f"ip:{client_ip}")
+        if device_fp and len(device_fp) >= 16:
+            keys_to_check.append(f"fp:{device_fp[:64]}")
+        if device_id and len(device_id) >= 8:
+            keys_to_check.append(f"did:{device_id[:64]}")
 
         key = uname.lower()
         with self._lock:
+            self._prune_reg_limits_locked(now)
+            blocked_ts = 0.0
+            if cookie_reg_ts > 0 and (now - cookie_reg_ts) < self.DAILY_REG_SECONDS:
+                blocked_ts = max(blocked_ts, cookie_reg_ts)
+            for rk in keys_to_check:
+                prev = self.reg_limits.get(rk, 0.0)
+                if prev > 0 and (now - prev) < self.DAILY_REG_SECONDS:
+                    blocked_ts = max(blocked_ts, prev)
+
+            if blocked_ts > 0:
+                rem = int(self.DAILY_REG_SECONDS - (now - blocked_ts))
+                hrs = rem // 3600
+                mins = (rem % 3600) // 60
+                return (
+                    False,
+                    f"Gunluk hesap acma limitine ulastin (24 saatte en fazla 1 hesap). Kalan sure: {hrs} sa {mins} dk.",
+                    None,
+                    HTTPStatus.TOO_MANY_REQUESTS,
+                )
+
             if key in self.users:
-                return False, "Bu kullanici adi zaten alinmis", None
+                return False, "Bu kullanici adi zaten alinmis", None, HTTPStatus.BAD_REQUEST
+
             salt = secrets.token_hex(8)
             user = {
                 "username": uname,
@@ -76,8 +122,10 @@ class AccountStore:
                 "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
             self.users[key] = user
+            for rk in keys_to_check:
+                self.reg_limits[rk] = now
             self.version += 1
-            return True, "ok", self._public_user(user)
+            return True, "ok", self._public_user(user), HTTPStatus.OK
 
     def login(self, username: str, password: str) -> tuple[bool, str, Optional[dict]]:
         key = username.strip().lower()
@@ -193,10 +241,12 @@ class AccountStore:
 
     def export_state(self) -> dict:
         with self._lock:
+            self._prune_reg_limits_locked(time.time())
             return {
                 "version": self.version,
                 "users": self.users,
                 "match_logs": self.match_logs,
+                "reg_limits": self.reg_limits,
             }
 
     def import_state(self, data: dict) -> None:
@@ -214,6 +264,12 @@ class AccountStore:
             logs = data.get("match_logs")
             if isinstance(logs, list) and len(logs) > len(self.match_logs):
                 self.match_logs = logs[-500:]
+            rl = data.get("reg_limits")
+            if isinstance(rl, dict):
+                for k, ts in rl.items():
+                    if isinstance(ts, (int, float)) and ts > self.reg_limits.get(k, 0.0):
+                        self.reg_limits[k] = float(ts)
+            self._prune_reg_limits_locked(time.time())
             self.version += 1
 
 
@@ -859,12 +915,30 @@ class RamCloudHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Authorization, X-API-Key, Content-Type")
 
-    def _send_json(self, status: int, payload: dict) -> None:
+    def _get_client_ip(self) -> str:
+        xff = self.headers.get("X-Forwarded-For", "")
+        if xff:
+            return xff.split(",")[0].strip()
+        return self.client_address[0]
+
+    def _get_cookies(self) -> dict[str, str]:
+        out = {}
+        raw = self.headers.get("Cookie", "")
+        for part in raw.split(";"):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                out[k.strip()] = v.strip()
+        return out
+
+    def _send_json(self, status: int, payload: dict, extra_headers: Optional[list[tuple[str, str]]] = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self._send_cors_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if extra_headers:
+            for hk, hv in extra_headers:
+                self.send_header(hk, hv)
         self.end_headers()
         self.wfile.write(body)
 
@@ -1027,11 +1101,31 @@ class RamCloudHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/auth/register":
-            ok, msg, user = self.server.accounts.register(str(body.get("username", "")), str(body.get("password", "")))
+            cookies = self._get_cookies()
+            try:
+                cookie_ts = float(cookies.get("satranc_reg", "0"))
+            except ValueError:
+                cookie_ts = 0.0
+            did = str(body.get("device_id", "")).strip() or cookies.get("satranc_did", "")
+            fp = str(body.get("device_fp", "")).strip()
+            ok, msg, user, code = self.server.accounts.register(
+                str(body.get("username", "")),
+                str(body.get("password", "")),
+                client_ip=self._get_client_ip(),
+                device_fp=fp,
+                device_id=did,
+                cookie_reg_ts=cookie_ts,
+            )
             if not ok:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": msg})
+                self._send_json(code, {"error": msg})
                 return
-            self._send_json(HTTPStatus.OK, {"user": user})
+            now_int = int(time.time())
+            set_cookies = [
+                ("Set-Cookie", f"satranc_reg={now_int}; Max-Age=86400; Path=/; SameSite=Lax"),
+            ]
+            if did:
+                set_cookies.append(("Set-Cookie", f"satranc_did={did[:64]}; Max-Age=31536000; Path=/; SameSite=Lax"))
+            self._send_json(HTTPStatus.OK, {"user": user}, extra_headers=set_cookies)
             return
 
         if path == "/auth/login":
