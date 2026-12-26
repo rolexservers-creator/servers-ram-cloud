@@ -689,6 +689,20 @@ class ChessManager:
 
         threading.Thread(target=_run, daemon=True).start()
 
+    def _eval_board_pawns(self, board: list[list[str]]) -> float:
+        vals = {"p": 1.0, "n": 3.0, "b": 3.2, "r": 5.0, "q": 9.0}
+        score = 0.0
+        for r in range(8):
+            for c in range(8):
+                p = board[r][c]
+                if not p:
+                    continue
+                v = vals.get(p.lower(), 0.0)
+                if 2 <= r <= 5 and 2 <= c <= 5 and p.lower() != "k":
+                    v += 0.15
+                score += v if p.isupper() else -v
+        return round(score, 1)
+
     def make_move(self, gid: str, color: str, fr: int, fc: int, tr: int, tc: int, promo: str = "q") -> tuple[bool, str, Optional[dict]]:
         with self._lock:
             g = self._games.get(gid)
@@ -757,11 +771,22 @@ class ChessManager:
 
             cap_val = self.PIECE_VAL.get(target.lower(), 0) if target else (10 if is_ep else 0)
             center_bonus = 2 if (2 <= tr <= 5 and 2 <= tc <= 5) else 0
+            eval_pawns = self._eval_board_pawns(g["board"])
+            if not opp_legal and opp_in_check:
+                eval_pawns = 99.0 if color == "w" else -99.0
             g["moves"].append({
                 "color": color,
                 "move": san,
                 "piece": piece,
                 "captured": target or ("p" if is_ep else ""),
+                "fr": fr, "fc": fc, "tr": tr, "tc": tc,
+                "is_castle": bool(is_castle),
+                "is_ep": bool(is_ep),
+                "is_promo": bool(is_promo),
+                "promo": p_choice if is_promo else None,
+                "in_check": g["in_check"],
+                "eval": eval_pawns,
+                "board": [row[:] for row in g["board"]],
                 "score": cap_val + center_bonus + (8 if opp_in_check else 0),
             })
             g["last_move"] = {
@@ -880,7 +905,23 @@ class ChessManager:
                 counts[c][tag] += 1
                 counts[c]["score_sum"] += acc
                 counts[c]["n"] += 1
-                annotated.append({"num": idx + 1, "color": c, "move": m["move"], "label": label, "tag": tag})
+                annotated.append({
+                    "num": idx + 1,
+                    "color": c,
+                    "move": m["move"],
+                    "label": label,
+                    "tag": tag,
+                    "fr": m.get("fr"), "fc": m.get("fc"),
+                    "tr": m.get("tr"), "tc": m.get("tc"),
+                    "piece": m.get("piece", ""),
+                    "captured": m.get("captured", ""),
+                    "is_castle": bool(m.get("is_castle")),
+                    "is_ep": bool(m.get("is_ep")),
+                    "is_promo": bool(m.get("is_promo")),
+                    "in_check": m.get("in_check"),
+                    "eval": m.get("eval", 0.0),
+                    "board": m.get("board"),
+                })
 
             w_acc = round(counts["w"]["score_sum"] / counts["w"]["n"]) if counts["w"]["n"] else 100
             b_acc = round(counts["b"]["score_sum"] / counts["b"]["n"]) if counts["b"]["n"] else 100
