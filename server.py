@@ -445,6 +445,10 @@ class ChessManager:
         g["winner"] = winner
         g["reason"] = reason
         g["updated_at"] = time.time()
+        # Bot matches are unrated: never change player ELO or win/loss record
+        if g.get("bot_level"):
+            g["elo_delta"] = 0
+            return
         entry = self._accounts.record_match(
             white=g["white"],
             black=g["black"],

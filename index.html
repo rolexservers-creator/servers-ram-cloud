@@ -812,9 +812,13 @@
       if (state.status === "finished") {
         const reasonTxt = { sah_mat: "Şah Mat", pat: "Pat", teslim: "Teslim", sure_bitti: "Süre Bitti", berabere: "Berabere" }[state.reason] || "";
         box.style.color = "#81b64c";
-        box.textContent = state.winner === "Berabere"
-          ? `Oyun Berabere! (${reasonTxt})`
-          : `Oyun Bitti (${reasonTxt}) • Kazanan: ${state.winner} (+${state.elo_delta || 0} ELO)`;
+        if (state.winner === "Berabere") {
+          box.textContent = `Oyun Berabere! (${reasonTxt})`;
+        } else if (isBot) {
+          box.textContent = `Oyun Bitti (${reasonTxt}) • Kazanan: ${state.winner} (Bot maçı — ELO değişmedi)`;
+        } else {
+          box.textContent = `Oyun Bitti (${reasonTxt}) • Kazanan: ${state.winner} (+${state.elo_delta || 0} ELO)`;
+        }
         postRow.style.display = "flex";
         document.getElementById("btnRematch").style.display = isBot ? "none" : "block";
       } else if (state.status === "active") {
@@ -1070,7 +1074,14 @@
 
     function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
 
+    const SESSION_EPOCH = "v2";
     try {
+      if (localStorage.getItem("satranc_epoch") !== SESSION_EPOCH) {
+        localStorage.removeItem("satranc_user");
+        localStorage.removeItem("satranc_creds");
+        localStorage.removeItem("satranc_game");
+        localStorage.setItem("satranc_epoch", SESSION_EPOCH);
+      }
       const saved = JSON.parse(localStorage.getItem("satranc_user") || "null");
       const creds = JSON.parse(localStorage.getItem("satranc_creds") || "null");
       const ag = JSON.parse(localStorage.getItem("satranc_game") || "null");
