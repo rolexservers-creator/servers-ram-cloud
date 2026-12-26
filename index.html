@@ -479,6 +479,41 @@
     .rv-nav button:hover { background: #46433e; }
     .btn-ico { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
     .btn-ico svg { width: 16px; height: 16px; flex-shrink: 0; }
+    #langSwitcher {
+      position: fixed;
+      top: 10px;
+      right: 14px;
+      z-index: 5500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    #langSelect {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      outline: none;
+    }
+    #langSelect:focus { border-color: var(--green); }
+    body.is-mobile #langSwitcher {
+      position: static;
+      justify-content: flex-end;
+      margin: 6px 8px 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0;
+    }
     #toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
       background: #181715; color: #fff; border: 1px solid var(--green);
@@ -488,19 +523,31 @@
   </style>
 </head>
 <body>
+  <!-- TOP-RIGHT 5-LANGUAGE SWITCHER -->
+  <div id="langSwitcher">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#81b64c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+    <select id="langSelect" onchange="setLang(this.value)">
+      <option value="en">English</option>
+      <option value="tr">Türkçe</option>
+      <option value="ru">Русский</option>
+      <option value="de">Deutsch</option>
+      <option value="es">Español</option>
+    </select>
+  </div>
+
   <!-- AUTH OVERLAY -->
   <div id="authOverlay">
     <div class="auth-card">
-      <div class="auth-title">♟️ Servers Satranç</div>
-      <div class="auth-sub">ELO puanın ve maç geçmişin için giriş yap veya kaydol</div>
+      <div class="auth-title">♟️ Servers Chess</div>
+      <div id="authSub" class="auth-sub">Sign in or register to save your ELO and match history</div>
       <div class="auth-tabs">
-        <button id="tabLogin" class="auth-tab active" onclick="setAuthMode('login')">Giriş Yap</button>
-        <button id="tabReg" class="auth-tab" onclick="setAuthMode('register')">Kaydol</button>
+        <button id="tabLogin" class="auth-tab active" onclick="setAuthMode('login')">Sign In</button>
+        <button id="tabReg" class="auth-tab" onclick="setAuthMode('register')">Register</button>
       </div>
-      <input id="authUser" type="text" maxlength="20" placeholder="Kullanıcı adı" />
-      <input id="authPass" type="password" maxlength="64" placeholder="Şifre" onkeydown="if(event.key==='Enter') submitAuth()" />
+      <input id="authUser" type="text" maxlength="20" placeholder="Username" />
+      <input id="authPass" type="password" maxlength="64" placeholder="Password" onkeydown="if(event.key==='Enter') submitAuth()" />
       <div id="authErr" class="auth-err"></div>
-      <button id="authSubmitBtn" class="btn" onclick="submitAuth()">Giriş Yap</button>
+      <button id="authSubmitBtn" class="btn" onclick="submitAuth()">Sign In</button>
     </div>
   </div>
 
@@ -721,6 +768,187 @@
       ["P","P","P","P","P","P","P","P"], ["R","N","B","Q","K","B","N","R"],
     ];
 
+    const I18N = {
+      en: {
+        authSub: "Sign in or register to save your ELO and match history",
+        login: "Sign In", register: "Register", userPh: "Username", passPh: "Password",
+        logout: "Sign Out", onlineTab: "⚔️ Online Match", botTab: "🤖 Play Bot",
+        pickTime: "Time Control", bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", min: "min",
+        findMatch: "Play — Find Opponent", cancelMatch: "Cancel Search",
+        pickBot: "Select Bot Difficulty", easyBot: "Easy Bot", medBot: "Medium Bot", hardBot: "Hard Bot",
+        startBot: "Start Bot Match", leaderboard: "🏆 Leaderboard (ELO)",
+        matchStatus: "Match Status", defaultStatus: "Pick Online Match or Bot on the left to start playing.",
+        moves: "Moves", noMoves: "No moves yet.", chatTitle: "Match Chat", chatPh: "Type a message...", send: "Send",
+        analyze: "Game Review", rematch: "Rematch", newBot: "New Bot Match",
+        flip: "Flip Board", flipShort: "Flip", draw: "½ Draw", resign: "Resign",
+        back: "Back", reviewTitle: "Game Review",
+        online: "● Online", offline: "● Offline", wins: "W", losses: "L",
+        searching: "Searching for opponent...", cancelled: "Search cancelled.",
+        whiteWon: "White Won!", blackWon: "Black Won!", drawTitle: "Draw!",
+        reasons: { sah_mat: "Checkmate", pat: "Stalemate", teslim: "Resignation", sure_bitti: "Time Out", berabere: "Draw Agreement" },
+        drawOffer: "½ Opponent offered a draw!", rematchOffer: "Opponent wants a rematch!",
+        accept: "Accept", decline: "Decline", startPos: "Starting position — click moves or use arrow keys.",
+        white: "White", black: "Black", turn: "Turn", you: "You",
+      },
+      tr: {
+        authSub: "ELO puanın ve maç geçmişin için giriş yap veya kaydol",
+        login: "Giriş Yap", register: "Kaydol", userPh: "Kullanıcı adı", passPh: "Şifre",
+        logout: "Çıkış Yap", onlineTab: "⚔️ Online Maç", botTab: "🤖 Botla Oyna",
+        pickTime: "Süre Seç", bullet: "Mermi", blitz: "Yıldırım", rapid: "Hızlı", min: "dk",
+        findMatch: "Oyna — Rakip Bul", cancelMatch: "Eşleşmeyi İptal Et",
+        pickBot: "Bot Zorluğu Seç", easyBot: "Kolay Bot", medBot: "Orta Bot", hardBot: "Zor Bot",
+        startBot: "Botla Maç Başlat", leaderboard: "🏆 Liderlik Tablosu (ELO)",
+        matchStatus: "Maç Durumu", defaultStatus: "Sol panelden Online Maç veya Bot seçip oyuna başla.",
+        moves: "Hamleler", noMoves: "Henüz hamle yok.", chatTitle: "Maç Sohbeti", chatPh: "Mesaj yaz...", send: "Gönder",
+        analyze: "Oyunu Analiz Et", rematch: "Tekrar Oyna", newBot: "Yeni Bot Maçı",
+        flip: "Tahtayı Çevir", flipShort: "Çevir", draw: "½ Berabere", resign: "Teslim Ol",
+        back: "Geri", reviewTitle: "Oyun Analizi",
+        online: "● Çevrimiçi", offline: "● Çevrimdışı", wins: "G", losses: "M",
+        searching: "Rakip aranıyor...", cancelled: "Eşleşme iptal edildi.",
+        whiteWon: "Beyaz Kazandı!", blackWon: "Siyah Kazandı!", drawTitle: "Berabere!",
+        reasons: { sah_mat: "Şah Mat", pat: "Pat", teslim: "Teslim Oldu", sure_bitti: "Süre Doldu", berabere: "Beraberlik Anlaşması" },
+        drawOffer: "½ Rakip berabere teklif etti!", rematchOffer: "Rakip tekrar oynamak istiyor!",
+        accept: "Kabul Et", decline: "Reddet", startPos: "Başlangıç pozisyonu — hamlelere tıkla veya ok tuşlarını kullan.",
+        white: "Beyaz", black: "Siyah", turn: "Sıra", you: "Sen",
+      },
+      ru: {
+        authSub: "Войдите или зарегистрируйтесь для сохранения ELO и истории матчей",
+        login: "Войти", register: "Регистрация", userPh: "Имя игрока", passPh: "Пароль",
+        logout: "Выйти", onlineTab: "⚔️ Онлайн матч", botTab: "🤖 С ботом",
+        pickTime: "Контроль времени", bullet: "Пуля", blitz: "Блиц", rapid: "Рапид", min: "мин",
+        findMatch: "Играть — Найти соперника", cancelMatch: "Отменить поиск",
+        pickBot: "Сложность бота", easyBot: "Лёгкий бот", medBot: "Средний бот", hardBot: "Сложный бот",
+        startBot: "Начать с ботом", leaderboard: "🏆 Лидеры (ELO)",
+        matchStatus: "Статус матча", defaultStatus: "Выберите Онлайн матч или Бота слева, чтобы начать.",
+        moves: "Ходы", noMoves: "Ходов пока нет.", chatTitle: "Чат матча", chatPh: "Написать сообщение...", send: "Отправить",
+        analyze: "Анализ партии", rematch: "Реванш", newBot: "Новый матч с ботом",
+        flip: "Перевернуть", flipShort: "Перевернуть", draw: "½ Ничья", resign: "Сдаться",
+        back: "Назад", reviewTitle: "Анализ партии",
+        online: "● В сети", offline: "● Не в сети", wins: "В", losses: "П",
+        searching: "Поиск соперника...", cancelled: "Поиск отменён.",
+        whiteWon: "Белые победили!", blackWon: "Чёрные победили!", drawTitle: "Ничья!",
+        reasons: { sah_mat: "Мат", pat: "Пат", teslim: "Сдача", sure_bitti: "Время вышло", berabere: "Соглашение на ничью" },
+        drawOffer: "½ Соперник предлагает ничью!", rematchOffer: "Соперник хочет реванш!",
+        accept: "Принять", decline: "Отклонить", startPos: "Начальная позиция — нажмите на ход или используйте стрелки.",
+        white: "Белые", black: "Чёрные", turn: "Ход", you: "Вы",
+      },
+      de: {
+        authSub: "Anmelden oder registrieren, um ELO und Verlauf zu speichern",
+        login: "Anmelden", register: "Registrieren", userPh: "Benutzername", passPh: "Passwort",
+        logout: "Abmelden", onlineTab: "⚔️ Online-Spiel", botTab: "🤖 Gegen Bot",
+        pickTime: "Bedenkzeit", bullet: "Bullet", blitz: "Blitz", rapid: "Schnell", min: "Min",
+        findMatch: "Spielen — Gegner suchen", cancelMatch: "Suche abbrechen",
+        pickBot: "Bot-Stärke wählen", easyBot: "Leichter Bot", medBot: "Mittlerer Bot", hardBot: "Starker Bot",
+        startBot: "Bot-Spiel starten", leaderboard: "🏆 Rangliste (ELO)",
+        matchStatus: "Spielstatus", defaultStatus: "Wähle links Online-Spiel oder Bot, um zu starten.",
+        moves: "Züge", noMoves: "Noch keine Züge.", chatTitle: "Spiel-Chat", chatPh: "Nachricht schreiben...", send: "Senden",
+        analyze: "Spielanalyse", rematch: "Revanche", newBot: "Neues Bot-Spiel",
+        flip: "Brett drehen", flipShort: "Drehen", draw: "½ Remis", resign: "Aufgeben",
+        back: "Zurück", reviewTitle: "Spielanalyse",
+        online: "● Online", offline: "● Offline", wins: "S", losses: "N",
+        searching: "Suche Gegner...", cancelled: "Suche abgebrochen.",
+        whiteWon: "Weiß gewinnt!", blackWon: "Schwarz gewinnt!", drawTitle: "Remis!",
+        reasons: { sah_mat: "Schachmatt", pat: "Patt", teslim: "Aufgabe", sure_bitti: "Zeit abgelaufen", berabere: "Remis vereinbart" },
+        drawOffer: "½ Gegner bietet Remis an!", rematchOffer: "Gegner möchte Revanche!",
+        accept: "Annehmen", decline: "Ablehnen", startPos: "Startstellung — Züge anklicken oder Pfeiltasten nutzen.",
+        white: "Weiß", black: "Schwarz", turn: "Am Zug", you: "Du",
+      },
+      es: {
+        authSub: "Inicia sesión o regístrate para guardar tu ELO e historial",
+        login: "Iniciar sesión", register: "Registrarse", userPh: "Usuario", passPh: "Contraseña",
+        logout: "Salir", onlineTab: "⚔️ Partida Online", botTab: "🤖 Jugar vs Bot",
+        pickTime: "Control de tiempo", bullet: "Bala", blitz: "Blitz", rapid: "Rápida", min: "min",
+        findMatch: "Jugar — Buscar rival", cancelMatch: "Cancelar búsqueda",
+        pickBot: "Dificultad del Bot", easyBot: "Bot Fácil", medBot: "Bot Medio", hardBot: "Bot Difícil",
+        startBot: "Iniciar vs Bot", leaderboard: "🏆 Clasificación (ELO)",
+        matchStatus: "Estado", defaultStatus: "Elige Partida Online o Bot a la izquierda para empezar.",
+        moves: "Jugadas", noMoves: "Sin jugadas aún.", chatTitle: "Chat", chatPh: "Escribe un mensaje...", send: "Enviar",
+        analyze: "Analizar partida", rematch: "Revancha", newBot: "Nueva vs Bot",
+        flip: "Girar tablero", flipShort: "Girar", draw: "½ Tablas", resign: "Rendirse",
+        back: "Volver", reviewTitle: "Análisis",
+        online: "● En línea", offline: "● Desconectado", wins: "G", losses: "P",
+        searching: "Buscando rival...", cancelled: "Búsqueda cancelada.",
+        whiteWon: "¡Ganan Blancas!", blackWon: "¡Ganan Negras!", drawTitle: "¡Tablas!",
+        reasons: { sah_mat: "Jaque Mate", pat: "Ahogado", teslim: "Rendición", sure_bitti: "Tiempo agotado", berabere: "Tablas acordadas" },
+        drawOffer: "½ ¡El rival ofrece tablas!", rematchOffer: "¡El rival quiere revancha!",
+        accept: "Aceptar", decline: "Rechazar", startPos: "Posición inicial — haz clic en jugadas o usa las flechas.",
+        white: "Blancas", black: "Negras", turn: "Turno", you: "Tú",
+      },
+    };
+
+    let currentLang = localStorage.getItem("satranc_lang") || "en";
+    if (!I18N[currentLang]) currentLang = "en";
+    const t = (k) => (I18N[currentLang] && I18N[currentLang][k]) || I18N.en[k] || k;
+
+    function applyTranslations() {
+      const sel = document.getElementById("langSelect");
+      if (sel) sel.value = currentLang;
+      const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+      setTxt("authSub", t("authSub"));
+      setTxt("tabLogin", t("login"));
+      setTxt("tabReg", t("register"));
+      setTxt("authSubmitBtn", authMode === "login" ? t("login") : t("register"));
+      const uIn = document.getElementById("authUser"), pIn = document.getElementById("authPass");
+      if (uIn) uIn.placeholder = t("userPh");
+      if (pIn) pIn.placeholder = t("passPh");
+      setTxt("tabOnline", t("onlineTab"));
+      setTxt("tabBot", t("botTab"));
+      if (!ticket) setTxt("btnPlay", t("findMatch"));
+      setTxt("btnCancel", t("cancelMatch"));
+      setTxt("btnDraw", t("draw"));
+      setTxt("btnResign", t("resign"));
+      const chIn = document.getElementById("chatInput");
+      if (chIn) chIn.placeholder = t("chatPh");
+
+      // Update section titles & buttons cleanly
+      const tcBtns = document.querySelectorAll(".tc-btn[data-tc]");
+      const tcMap = { "1": `⚡ 1 ${t("min")}<br>${t("bullet")}`, "3": `🔥 3 ${t("min")}<br>${t("blitz")}`, "5": `🔥 5 ${t("min")}<br>${t("blitz")}`, "10": `⏱️ 10 ${t("min")}<br>${t("rapid")}` };
+      tcBtns.forEach(b => { if (tcMap[b.dataset.tc]) b.innerHTML = tcMap[b.dataset.tc]; });
+
+      const botCards = document.querySelectorAll(".bot-card");
+      const botNames = { easy: `🤖 ${t("easyBot")}`, medium: `🤖 ${t("medBot")}`, hard: `🤖 ${t("hardBot")}` };
+      botCards.forEach(b => { const sp = b.querySelector("span"); if (sp && botNames[b.dataset.lvl]) sp.textContent = botNames[b.dataset.lvl]; });
+
+      document.querySelectorAll("#panelOnline .sec-title").forEach(e => e.textContent = t("pickTime"));
+      document.querySelectorAll("#panelBot .sec-title").forEach(e => e.textContent = t("pickBot"));
+      const botStartBtn = document.querySelector("#panelBot .btn");
+      if (botStartBtn) botStartBtn.textContent = t("startBot");
+      const logoutBtn = document.querySelector(".profile-card button");
+      if (logoutBtn) logoutBtn.textContent = t("logout");
+      const lbTitle = document.querySelector("#lbBox")?.previousElementSibling;
+      if (lbTitle) lbTitle.textContent = t("leaderboard");
+      const msTitle = document.querySelector("#matchView > .sec-title");
+      if (msTitle) msTitle.textContent = t("matchStatus");
+      const mvTitle = document.querySelector("#movesPanel")?.previousElementSibling;
+      if (mvTitle) mvTitle.textContent = t("moves");
+      const chTitle = document.querySelector("#chatBox .sec-title");
+      if (chTitle) chTitle.textContent = t("chatTitle");
+      const chSend = document.querySelector(".chat-input-row button");
+      if (chSend) chSend.textContent = t("send");
+      const rvHeadSpan = document.querySelector(".rv-head span");
+      if (rvHeadSpan) rvHeadSpan.textContent = t("reviewTitle");
+      const rvBackBtn = document.querySelector(".rv-head button");
+      if (rvBackBtn) rvBackBtn.textContent = t("back");
+
+      document.querySelectorAll("#postGameRow .btn span")[0] && (document.querySelectorAll("#postGameRow .btn span")[0].textContent = t("analyze"));
+      const rmSpan = document.querySelector("#btnRematch span");
+      if (rmSpan) rmSpan.textContent = t("rematch");
+      document.querySelectorAll("#matchView .btn-ico span").forEach(s => { if (s.textContent.includes("Çevir") || s.textContent.includes("Flip") || s.textContent.includes("Перевернуть") || s.textContent.includes("drehen") || s.textContent.includes("Girar")) s.textContent = t("flip"); });
+      const rvFlip = document.querySelector("#reviewView .btn.secondary.btn-ico span");
+      if (rvFlip) rvFlip.textContent = t("flipShort");
+      if (state.status === "idle") setTxt("statusBox", t("defaultStatus"));
+      updateProfileUI();
+      if (state.status !== "idle") updateStatusText();
+      if (reviewMode) renderReviewActiveAndList();
+    }
+
+    function setLang(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      localStorage.setItem("satranc_lang", lang);
+      applyTranslations();
+    }
+
     let authMode = "login", currentUser = null, savedCreds = null;
     let selectedTc = "5", selectedBot = "medium";
     let ticket = null, gameId = null, myColor = null, manualFlip = false;
@@ -856,7 +1084,7 @@
       authMode = mode;
       document.getElementById("tabLogin").className = "auth-tab" + (mode === "login" ? " active" : "");
       document.getElementById("tabReg").className = "auth-tab" + (mode === "register" ? " active" : "");
-      document.getElementById("authSubmitBtn").textContent = mode === "login" ? "Giriş Yap" : "Kaydol";
+      document.getElementById("authSubmitBtn").textContent = mode === "login" ? t("login") : t("register");
       document.getElementById("authErr").textContent = "";
     }
 
@@ -947,7 +1175,7 @@
       if (!currentUser) return;
       document.getElementById("meName").textContent = currentUser.username;
       document.getElementById("meElo").textContent = currentUser.elo;
-      document.getElementById("meStats").textContent = `${currentUser.wins} Galibiyet • ${currentUser.losses} Mağlubiyet`;
+      document.getElementById("meStats").textContent = `${currentUser.wins}${t("wins")} • ${currentUser.losses}${t("losses")}`;
     }
 
     function pickTc(tc, btn) {
@@ -2144,7 +2372,7 @@
           const h = await fetch("/health").then(r => r.json()).catch(() => null);
           const dot = document.getElementById("apiDot");
           if (dot && h) {
-            dot.textContent = h.cmd_online ? "● Çevrimiçi" : "● Çevrimdışı";
+            dot.textContent = h.cmd_online ? t("online") : t("offline");
             dot.style.color = h.cmd_online ? "#81b64c" : "#ef4444";
             dot.style.borderColor = h.cmd_online ? "#81b64c" : "#ef4444";
           }
@@ -2187,6 +2415,7 @@
       }
     } catch {}
 
+    applyTranslations();
     renderBoard();
     pollLoop();
     setInterval(pollLoop, isMobileDevice() ? 750 : 450);
