@@ -311,8 +311,7 @@
       <div id="statusBox" class="status-box">Adını yaz ve "Oyna — Rakip Bul" butonuna bas.</div>
 
       <div class="btn-row">
-        <button class="btn secondary" onclick="toggleFlip()">Tahtayı Çevir</button>
-        <button id="btnSound" class="btn secondary" onclick="toggleSound()">Ses: Açık</button>
+        <button class="btn secondary" onclick="toggleFlip()" style="grid-column: span 2;">Tahtayı Çevir</button>
       </div>
       <button id="btnResign" class="btn danger" style="display:none" onclick="resignGame()">Teslim Ol</button>
 
@@ -357,38 +356,57 @@
       ["R","N","B","Q","K","B","N","R"],
     ];
 
-    let soundOn = true;
-    let audioCtx = null;
-    function playSound(type) {
-      if (!soundOn) return;
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain); gain.connect(audioCtx.destination);
-        const now = audioCtx.currentTime;
-        if (type === "move") {
-          osc.type = "triangle"; osc.frequency.setValueAtTime(220, now);
-          osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
-          gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-          osc.start(now); osc.stop(now + 0.07);
-        } else if (type === "capture") {
-          osc.type = "sawtooth"; osc.frequency.setValueAtTime(170, now);
-          osc.frequency.exponentialRampToValueAtTime(60, now + 0.09);
-          gain.gain.setValueAtTime(0.22, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-          osc.start(now); osc.stop(now + 0.1);
-        } else {
-          osc.type = "sine"; osc.frequency.setValueAtTime(520, now);
-          osc.frequency.exponentialRampToValueAtTime(340, now + 0.2);
-          gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-          osc.start(now); osc.stop(now + 0.22);
-        }
-      } catch {}
-    }
+    function animatePieceGlide(piece, fromR, fromC, toR, toC, fromClientXY = null) {
+      if (!piece || !PIECE_SVG[piece]) return;
+      const rect = boardShell.getBoundingClientRect();
+      const sqSize = rect.width / 8;
+      const flip = isFlipped();
+      const toI = flip ? 7 - toR : toR;
+      const toJ = flip ? 7 - toC : toC;
+      const endX = rect.left + toJ * sqSize + sqSize * 0.05;
+      const endY = rect.top + toI * sqSize + sqSize * 0.05;
 
-    function toggleSound() {
-      soundOn = !soundOn;
-      document.getElementById("btnSound").textContent = soundOn ? "Ses: Açık" : "Ses: Kapalı";
+      let startX, startY;
+      if (fromClientXY) {
+        startX = fromClientXY.x - (sqSize * 0.9) / 2;
+        startY = fromClientXY.y - (sqSize * 0.9) / 2;
+      } else {
+        const fromI = flip ? 7 - fromR : fromR;
+        const fromJ = flip ? 7 - fromC : fromC;
+        startX = rect.left + fromJ * sqSize + sqSize * 0.05;
+        startY = rect.top + fromI * sqSize + sqSize * 0.05;
+      }
+
+      const flyer = document.createElement("div");
+      flyer.style.position = "fixed";
+      flyer.style.left = "0";
+      flyer.style.top = "0";
+      flyer.style.width = (sqSize * 0.9) + "px";
+      flyer.style.height = (sqSize * 0.9) + "px";
+      flyer.style.pointerEvents = "none";
+      flyer.style.zIndex = "9998";
+      flyer.style.willChange = "transform";
+      flyer.style.filter = "drop-shadow(0 8px 14px rgba(0,0,0,0.4))";
+      flyer.style.transform = `translate3d(${startX}px, ${startY}px, 0) scale(1.08)`;
+      flyer.innerHTML = PIECE_SVG[piece];
+      document.body.appendChild(flyer);
+
+      // Hide destination piece during glide
+      const targetSq = document.querySelector(`.sq[data-r="${toR}"][data-c="${toC}"] .piece`);
+      if (targetSq) targetSq.style.opacity = "0";
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          flyer.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
+          flyer.style.transform = `translate3d(${endX}px, ${endY}px, 0) scale(1)`;
+        });
+      });
+
+      setTimeout(() => {
+        flyer.remove();
+        const curTarget = document.querySelector(`.sq[data-r="${toR}"][data-c="${toC}"] .piece`);
+        if (curTarget) curTarget.style.opacity = "1";
+      }, 290);
     }
 
     let ticket = null;
@@ -618,7 +636,7 @@
         const tc = flip ? 7 - j : j;
         if (tr !== from.r || tc !== from.c) {
           if (legalTargets.some(([lr, lc]) => lr === tr && lc === tc)) {
-            submitMove(from.r, from.c, tr, tc);
+            submitMove(from.r, from.c, tr, tc, { x: e.clientX, y: e.clientY });
             return;
           }
         }
@@ -643,8 +661,8 @@
       }
     }
 
-    async function submitMove(fr, fc, tr, tc) {
-      const captured = Boolean(state.board[tr][tc]);
+    async function submitMove(fr, fc, tr, tc, dropXY = null) {
+      const movedPiece = state.board[fr][fc];
       selected = null; legalTargets = [];
       try {
         const res = await api(`/chess/game/${gameId}/move`, {
@@ -654,9 +672,9 @@
         });
         state = res;
         lastMoveCount = state.moves.length;
-        playSound(state.status === "finished" ? "end" : (captured ? "capture" : "move"));
         updateStatusText();
         renderBoard();
+        animatePieceGlide(movedPiece, fr, fc, tr, tc, dropXY);
       } catch (e) {
         toast(e.message);
         renderBoard();
@@ -687,7 +705,6 @@
           ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false;
           document.getElementById("btnCancel").style.display = "none";
           document.getElementById("btnResign").style.display = "block";
-          playSound("end");
           toast(`Eşleşildi! Rakip: ${data.opponent}`);
           await pollLoop();
         } else {
@@ -714,7 +731,6 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ color: myColor }),
         });
-        playSound("end");
         updateStatusText();
         renderBoard();
       } catch (e) { toast(e.message); }
@@ -734,19 +750,22 @@
             ticket = null; gameId = data.game_id; myColor = data.color; manualFlip = false;
             document.getElementById("btnCancel").style.display = "none";
             document.getElementById("btnResign").style.display = "block";
-            playSound("end");
             toast(`Eşleşildi! Rakip: ${data.opponent}`);
           }
         }
         if (gameId && !dragging) {
           const g = await api(`/chess/game/${gameId}`);
           const changed = g.moves.length !== lastMoveCount || g.status !== state.status;
+          const hadNewMove = g.moves.length > lastMoveCount && g.last_move;
           state = g;
           if (changed) {
-            if (g.moves.length > lastMoveCount) playSound("move");
             lastMoveCount = g.moves.length;
             updateStatusText();
             renderBoard();
+            if (hadNewMove) {
+              const lm = g.last_move;
+              animatePieceGlide(g.board[lm.tr][lm.tc], lm.fr, lm.fc, lm.tr, lm.tc, null);
+            }
           }
         }
         const gl = await api("/chess/games");
