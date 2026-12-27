@@ -181,28 +181,63 @@ class AccountStore:
             u = self.users.get(username.strip().lower())
             return u["elo"] if u else 100
 
-    def record_match(self, white: str, black: str, winner: str, reason: str, time_control: str, move_count: int) -> dict:
+    def record_match(
+        self,
+        white: str,
+        black: str,
+        winner: str,
+        reason: str,
+        time_control: str,
+        move_count: int,
+        winner_brilliant: int = 0,
+        winner_accuracy: int = 75,
+    ) -> dict:
         with self._lock:
             w_user = self.users.get(white.lower())
             b_user = self.users.get(black.lower())
             w_elo = w_user["elo"] if w_user else 100
             b_elo = b_user["elo"] if b_user else 100
 
-            k = 32
+            k = 48
             exp_w = 1.0 / (1.0 + 10.0 ** ((b_elo - w_elo) / 400.0))
+            tc_mult = {"1": 1.35, "3": 1.20, "5": 1.10, "10": 1.00}.get(str(time_control), 1.0)
+
             if winner == "Berabere":
-                score_w = 0.5
-                delta = round(k * (score_w - exp_w))
+                base_delta = round(k * (0.5 - exp_w))
+                w_delta = base_delta
+                b_delta = -base_delta
+                shown_delta = abs(base_delta)
             else:
                 score_w = 1.0 if winner == white else 0.0
-                delta = round(k * (score_w - exp_w))
-                if score_w == 1.0 and delta < 1:
-                    delta = 1
-                if score_w == 0.0 and delta > -1:
-                    delta = -1
+                base = abs(round(k * (score_w - exp_w)))
+                # Minimum rewarding base gain for a win
+                win_gain = max(12, base)
+                # Fast match bonus
+                if move_count <= 15:
+                    win_gain += 8
+                elif move_count <= 25:
+                    win_gain += 4
+                # Brilliant moves & accuracy bonus
+                win_gain += min(20, max(0, int(winner_brilliant)) * 4)
+                if winner_accuracy >= 85:
+                    win_gain += 6
+                elif winner_accuracy >= 75:
+                    win_gain += 3
+                # Time control speed multiplier
+                win_gain = round(win_gain * tc_mult)
+                # Fair loss deduction (without punishing loser for winner's style bonuses)
+                loss_drop = max(8, min(32, base if base > 0 else 10))
 
-            new_w_elo = max(0, w_elo + delta)
-            new_b_elo = max(0, b_elo - delta)
+                if winner == white:
+                    w_delta = win_gain
+                    b_delta = -loss_drop
+                else:
+                    w_delta = -loss_drop
+                    b_delta = win_gain
+                shown_delta = win_gain
+
+            new_w_elo = max(0, w_elo + w_delta)
+            new_b_elo = max(0, b_elo + b_delta)
 
             if w_user:
                 w_user["elo"] = new_w_elo
@@ -231,7 +266,7 @@ class AccountStore:
                 "moves": move_count,
                 "white_elo_after": new_w_elo,
                 "black_elo_after": new_b_elo,
-                "elo_delta": abs(delta),
+                "elo_delta": shown_delta,
             }
             self.match_logs.append(entry)
             if len(self.match_logs) > 500:
@@ -558,6 +593,13 @@ class ChessManager:
         if g.get("bot_level"):
             g["elo_delta"] = 0
             return
+        w_brilliant = 0
+        w_acc = 75
+        an = self.analyze_game(g["game_id"])
+        if an and winner != "Berabere":
+            win_col = "w" if winner == g["white"] else "b"
+            w_brilliant = an["summary"][win_col]["brilliant"]
+            w_acc = an["white_accuracy"] if win_col == "w" else an["black_accuracy"]
         entry = self._accounts.record_match(
             white=g["white"],
             black=g["black"],
@@ -565,6 +607,8 @@ class ChessManager:
             reason=reason,
             time_control=g["time_control"],
             move_count=len(g["moves"]),
+            winner_brilliant=w_brilliant,
+            winner_accuracy=w_acc,
         )
         g["white_elo"] = entry["white_elo_after"]
         g["black_elo"] = entry["black_elo_after"]
