@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import atexit
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import hmac
 import json
@@ -1064,62 +1065,209 @@ class ChessManager:
             g["updated_at"] = time.time()
             return True, dict(g)
 
-    def analyze_game(self, gid: str) -> Optional[dict]:
+    def _query_eval_full(self, fen: str, depth: int = 15) -> Optional[dict]:
+        """Returns { 'eval': float_pawns_white_pov, 'mate': Optional[int], 'best_move': Optional[str], 'src': str }."""
+        # 1. Try Lichess Cloud (Stockfish d30-60+, ultra-fast)
+        try:
+            url = "https://lichess.org/api/cloud-eval?multiPv=1&fen=" + urllib.parse.quote(fen, safe="")
+            req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ServersSatranc/1.0"})
+            with urllib.request.urlopen(req, timeout=1.8) as r:
+                data = json.loads(r.read().decode("utf-8"))
+                pvs = data.get("pvs") or []
+                if pvs:
+                    pv = pvs[0]
+                    bm = pv.get("moves", "").strip().split()[0] if isinstance(pv.get("moves"), str) and pv.get("moves").strip() else None
+                    if pv.get("mate") is not None:
+                        mval = int(pv["mate"])
+                        ev = 99.0 if mval > 0 else -99.0
+                        return {"eval": ev, "mate": mval, "best_move": bm, "src": "Stockfish Cloud"}
+                    if pv.get("cp") is not None:
+                        return {"eval": round(float(pv["cp"]) / 100.0, 2), "mate": None, "best_move": bm, "src": "Stockfish Cloud"}
+        except Exception:
+            pass
+
+        # 2. Fall back to Stockfish Online v2 (depth 15)
+        try:
+            url = f"https://stockfish.online/api/s/v2.php?fen={urllib.parse.quote(fen, safe='')}&depth={depth}"
+            req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ServersSatranc/1.0"})
+            with urllib.request.urlopen(req, timeout=4.0) as r:
+                data = json.loads(r.read().decode("utf-8"))
+                if data.get("success"):
+                    bm = None
+                    if isinstance(data.get("bestmove"), str):
+                        parts = data["bestmove"].split()
+                        if len(parts) >= 2 and parts[0] == "bestmove" and parts[1] != "(none)":
+                            bm = parts[1]
+                    if data.get("mate") is not None:
+                        mval = int(data["mate"])
+                        ev = 99.0 if mval > 0 else -99.0
+                        return {"eval": ev, "mate": mval, "best_move": bm, "src": f"Stockfish d{depth}"}
+                    if data.get("evaluation") is not None:
+                        return {"eval": round(float(data["evaluation"]), 2), "mate": None, "best_move": bm, "src": f"Stockfish d{depth}"}
+        except Exception:
+            pass
+        return None
+
+    def _board_to_simple_fen(self, board: list[list[str]], turn: str, move_num: int = 1) -> str:
+        rows = []
+        for r in range(8):
+            empty = 0
+            s = ""
+            for c in range(8):
+                ch = board[r][c]
+                if ch:
+                    if empty:
+                        s += str(empty)
+                        empty = 0
+                    s += ch
+                else:
+                    empty += 1
+            if empty:
+                s += str(empty)
+            rows.append(s)
+        fm = max(1, (move_num // 2) + 1)
+        return f"{'/'.join(rows)} {turn} - - 0 {fm}"
+
+    def analyze_game(self, gid: str, deep_stockfish: bool = False) -> Optional[dict]:
         with self._lock:
             g = self._games.get(gid)
             if not g:
                 return None
-            annotated = []
-            counts = {
-                "w": {"brilliant": 0, "good": 0, "inaccuracy": 0, "blunder": 0, "score_sum": 0, "n": 0},
-                "b": {"brilliant": 0, "good": 0, "inaccuracy": 0, "blunder": 0, "score_sum": 0, "n": 0},
-            }
-            moves = g["moves"]
+            if deep_stockfish and g.get("sf_analysis") and len(g["sf_analysis"].get("moves", [])) == len(g["moves"]):
+                return g["sf_analysis"]
+            moves = [dict(m) for m in g["moves"]]
+            white_name, black_name = g["white"], g["black"]
+
+        # Deep Stockfish analysis (parallelized across positions, capped to 60 plies for speed)
+        sf_evals: list[Optional[dict]] = [None] * (len(moves) + 1)
+        engine_label = "Material"
+        if deep_stockfish and moves:
+            fens = ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]
             for idx, m in enumerate(moves):
-                c = m["color"]
+                b = m.get("board")
+                next_turn = "b" if m["color"] == "w" else "w"
+                fens.append(self._board_to_simple_fen(b, next_turn, idx + 1) if b else "")
+
+            limit_n = min(len(fens), 61)
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futures = [(i, pool.submit(self._query_eval_full, fens[i], 15)) for i in range(limit_n) if fens[i]]
+                for i, fut in futures:
+                    try:
+                        res = fut.result(timeout=6.0)
+                        if res:
+                            sf_evals[i] = res
+                            engine_label = "Stockfish 16+ / Cloud"
+                    except Exception:
+                        pass
+
+        annotated = []
+        counts = {
+            "w": {"brilliant": 0, "best": 0, "good": 0, "inaccuracy": 0, "mistake": 0, "blunder": 0, "loss_sum": 0.0, "n": 0},
+            "b": {"brilliant": 0, "best": 0, "good": 0, "inaccuracy": 0, "mistake": 0, "blunder": 0, "loss_sum": 0.0, "n": 0},
+        }
+        files = "abcdefgh"
+
+        for idx, m in enumerate(moves):
+            c = m["color"]
+            ev_before = sf_evals[idx]
+            ev_after = sf_evals[idx + 1]
+            uci_played = f"{files[m['fc']]}{8 - m['fr']}{files[m['tc']]}{8 - m['tr']}" if m.get("fr") is not None else ""
+            best_uci = ev_before.get("best_move") if ev_before else None
+
+            if ev_before and ev_after:
+                # Centipawn loss from mover's perspective
+                before_p = max(-15.0, min(15.0, ev_before["eval"]))
+                after_p = max(-15.0, min(15.0, ev_after["eval"]))
+                cp_loss = max(0.0, (before_p - after_p) * 100.0 if c == "w" else (after_p - before_p) * 100.0)
+                is_exact_best = bool(best_uci and uci_played and best_uci[:4] == uci_played)
+
+                if is_exact_best and (m.get("captured") or m.get("in_check")):
+                    label, tag = "Çok İyi Hamle", "brilliant"
+                elif is_exact_best or cp_loss <= 15:
+                    label, tag = "En İyi Hamle", "best"
+                elif cp_loss <= 55:
+                    label, tag = "İyi Hamle", "good"
+                elif cp_loss <= 125:
+                    label, tag = "Hatalı", "inaccuracy"
+                elif cp_loss <= 260:
+                    label, tag = "Hata", "mistake"
+                else:
+                    label, tag = "Büyük Hata", "blunder"
+                ev_val = ev_after["eval"]
+                mate_val = ev_after.get("mate")
+            else:
+                # Fast fallback when engine unavailable
                 sc = m.get("score", 0)
                 next_cap = moves[idx + 1].get("score", 0) if idx + 1 < len(moves) else 0
                 net = sc - next_cap
                 if sc >= 30 and net >= 0:
-                    label, tag, acc = "Çok İyi Hamle", "brilliant", 100
+                    label, tag, cp_loss = "Çok İyi Hamle", "brilliant", 0.0
                 elif net <= -30:
-                    label, tag, acc = "Büyük Hata", "blunder", 20
+                    label, tag, cp_loss = "Büyük Hata", "blunder", 300.0
                 elif net <= -10:
-                    label, tag, acc = "Hata", "inaccuracy", 55
+                    label, tag, cp_loss = "Hata", "mistake", 150.0
                 else:
-                    label, tag, acc = "İyi Hamle", "good", 88
-                counts[c][tag] += 1
-                counts[c]["score_sum"] += acc
-                counts[c]["n"] += 1
-                annotated.append({
-                    "num": idx + 1,
-                    "color": c,
-                    "move": m["move"],
-                    "label": label,
-                    "tag": tag,
-                    "fr": m.get("fr"), "fc": m.get("fc"),
-                    "tr": m.get("tr"), "tc": m.get("tc"),
-                    "piece": m.get("piece", ""),
-                    "captured": m.get("captured", ""),
-                    "is_castle": bool(m.get("is_castle")),
-                    "is_ep": bool(m.get("is_ep")),
-                    "is_promo": bool(m.get("is_promo")),
-                    "in_check": m.get("in_check"),
-                    "eval": m.get("eval", 0.0),
-                    "board": m.get("board"),
-                })
+                    label, tag, cp_loss = "İyi Hamle", "good", 25.0
+                ev_val = m.get("eval", 0.0)
+                mate_val = None
 
-            w_acc = round(counts["w"]["score_sum"] / counts["w"]["n"]) if counts["w"]["n"] else 100
-            b_acc = round(counts["b"]["score_sum"] / counts["b"]["n"]) if counts["b"]["n"] else 100
-            return {
-                "game_id": gid,
-                "white": g["white"],
-                "black": g["black"],
-                "white_accuracy": w_acc,
-                "black_accuracy": b_acc,
-                "summary": counts,
-                "moves": annotated,
-            }
+            counts[c][tag] += 1
+            counts[c]["loss_sum"] += min(400.0, cp_loss)
+            counts[c]["n"] += 1
+
+            best_coords = None
+            if best_uci and len(best_uci) >= 4:
+                bf1, bf2 = files.find(best_uci[0].lower()), files.find(best_uci[2].lower())
+                br1 = 8 - int(best_uci[1]) if best_uci[1].isdigit() else -1
+                br2 = 8 - int(best_uci[3]) if best_uci[3].isdigit() else -1
+                if 0 <= bf1 < 8 and 0 <= br1 < 8 and 0 <= bf2 < 8 and 0 <= br2 < 8:
+                    best_coords = {"fr": br1, "fc": bf1, "tr": br2, "tc": bf2}
+
+            annotated.append({
+                "num": idx + 1,
+                "color": c,
+                "move": m["move"],
+                "label": label,
+                "tag": tag,
+                "fr": m.get("fr"), "fc": m.get("fc"),
+                "tr": m.get("tr"), "tc": m.get("tc"),
+                "piece": m.get("piece", ""),
+                "captured": m.get("captured", ""),
+                "is_castle": bool(m.get("is_castle")),
+                "is_ep": bool(m.get("is_ep")),
+                "is_promo": bool(m.get("is_promo")),
+                "in_check": m.get("in_check"),
+                "eval": ev_val,
+                "mate": mate_val,
+                "best_move": best_uci if tag in ("inaccuracy", "mistake", "blunder") else None,
+                "best_coords": best_coords if tag in ("inaccuracy", "mistake", "blunder") else None,
+                "board": m.get("board"),
+            })
+
+        import math
+        def calc_acc(side_c: dict) -> int:
+            if not side_c["n"]:
+                return 100
+            avg_loss = side_c["loss_sum"] / side_c["n"]
+            val = 103.1668 * math.exp(-0.004354 * avg_loss) - 3.1669
+            return max(5, min(100, round(val)))
+
+        result = {
+            "game_id": gid,
+            "engine": engine_label,
+            "white": white_name,
+            "black": black_name,
+            "white_accuracy": calc_acc(counts["w"]),
+            "black_accuracy": calc_acc(counts["b"]),
+            "summary": counts,
+            "moves": annotated,
+        }
+        if deep_stockfish:
+            with self._lock:
+                g2 = self._games.get(gid)
+                if g2:
+                    g2["sf_analysis"] = result
+        return result
 
 
 class RamCloudServer(ThreadingHTTPServer):
@@ -1276,7 +1424,7 @@ class RamCloudHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/chess/game/") and path.endswith("/analyze"):
             gid = path[len("/chess/game/"):-len("/analyze")].strip("/")
-            res = self.server.chess.analyze_game(gid)
+            res = self.server.chess.analyze_game(gid, deep_stockfish=True)
             if not res:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Oyun bulunamadi"})
                 return
