@@ -567,11 +567,11 @@ class ChessManager:
                 valid.append((fr, fc, tr, tc))
         return valid
 
-    def _tick_clock_locked(self, g: dict) -> None:
+    def _tick_clock_locked(self, g: dict, lag_grace_ms: int = 0) -> None:
         if g["status"] != "active":
             return
         now = time.time()
-        elapsed_ms = int((now - g["last_tick"]) * 1000)
+        elapsed_ms = max(0, int((now - g["last_tick"]) * 1000) - lag_grace_ms)
         g["last_tick"] = now
         if g["turn"] == "w":
             g["white_ms"] = max(0, g["white_ms"] - elapsed_ms)
@@ -890,9 +890,9 @@ class ChessManager:
             g = self._games.get(gid)
             if not g:
                 return False, "Oyun bulunamadi", None
-            # Chess.com style premove: zero clock loss for instant premove execution
+            # Chess.com style premove: zero clock loss; normal moves get 250ms network lag grace
             if not is_premove:
-                self._tick_clock_locked(g)
+                self._tick_clock_locked(g, lag_grace_ms=250)
             else:
                 g["last_tick"] = time.time()
             if g["status"] != "active":
